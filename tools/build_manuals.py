@@ -70,13 +70,19 @@ def edition(lang, images, stats):
 
     def para(y, jp, en, height, x=X, w=W, size=11, color=INK):
         style = ParagraphStyle("p", fontName="Sans", fontSize=size, leading=size*1.53,
-                               wordWrap="CJK" if ja else None, textColor=HexColor(color))
+                               wordWrap="CJK" if ja and cjk.search(jp) else None,
+                               textColor=HexColor(color))
         words = cjk.sub(lambda m: f'<font name="JP">{m[0]}</font>', tr(jp, en))
         p = Paragraph(words, style)
         _, h = p.wrap(w, 900)
         if h > height + 0.1:
             raise ValueError((lang, c.getPageNumber(), y, h, height, tr(jp, en)))
         p.drawOn(c, x, HEIGHT-y-h)
+
+    def caption(y, number, description, size=10):
+        """Use the same English figure captions and word breaks in both editions."""
+        content = f'<font name="Bold">Fig. {number}</font>   {description}'
+        para(y, content, content, 34, size=size, color=MUTED)
 
     def section(y, jp, en, x=X):
         text(y, tr(jp, en), 14, x, "Bold", TEAL)
@@ -154,7 +160,7 @@ def edition(lang, images, stats):
             (138, BLUE, "中心分子", "Central molecule",
              "注目する1分子だけがつくる静電ポテンシャル（ESP）を i-ESP と呼びます。",
              "The selected molecule alone produces the internal electrostatic potential (i-ESP)."),
-            (191, TEAL, "周囲分子", "Surrounding molecules",
+            (191, TEAL, "周辺分子", "Surrounding molecules",
              "中心分子を除いた残りの分子（ここでは3分子）がつくる電位を e-ESP と呼びます。",
              "The other molecules in the cluster (three here) produce the external potential (e-ESP)."),
         ):
@@ -168,7 +174,7 @@ def edition(lang, images, stats):
         c.setStrokeColor(HexColor("#72B99A"))
         c.setLineWidth(.9)
         c.rect(50, HEIGHT-334, 182, 182)
-        text(174, "External", 12, 89, "Bold", TEAL, "center")
+        text(174, "e-ESP", 12, 89, "Bold", TEAL, "center")
         for i, (x, y) in enumerate(((73, 275), (163, 165), (208, 275))):
             molecule(x, y, SURROUNDINGS[3*i:3*i+3], 7, TEAL)
 
@@ -177,7 +183,7 @@ def edition(lang, images, stats):
         c.setFillColor(HexColor("#A7D2F8"))
         c.circle(cx, HEIGHT-cy, radius, fill=1)
         molecule(cx, cy-15, CENTER, 13, BLUE)
-        text(cy+26, "Internal", 12, cx, "Bold", "#103F72", "center")
+        text(cy+26, "i-ESP", 12, cx, "Bold", "#103F72", "center")
         leader([(cx, cy+radius), (cx, 306)], INK)
         text(319, tr("中心分子の vdW 表面", "Central vdW surface"),
              10.6, cx, "Bold", INK, "center")
@@ -191,8 +197,8 @@ def edition(lang, images, stats):
 
         # Both maps reuse Fig. 1's camera and the same central surface.
         for i, (key, label, jp, en) in enumerate((
-            ("ESPint", "i-ESP", "中心分子だけがつくる電位", "Potential of the central molecule alone"),
-            ("ESPext", "e-ESP", "周囲分子だけがつくる電位", "Potential of the surroundings alone"),
+            ("ESPint", "i-ESP", "中心分子がつくる ESP", "ESP from the central molecule"),
+            ("ESPext", "e-ESP", "周辺分子がつくる ESP", "ESP from the surrounding molecules"),
         )):
             y = 193 + 88*i
             color = TEAL if i else BLUE
@@ -224,8 +230,7 @@ def edition(lang, images, stats):
         text(393, "−"+limit, 8.6, x-64)
         text(393, "0  "+("(a.u.)²" if i==2 else "a.u."), 8.6, x, align="center")
         text(393, "+"+limit, 8.6, x+64, align="right")
-    para(404, "図 1　4分子の点電荷モデル。中心分子の同じ表面に i-ESP、e-ESP、両者の積（ESPAR）を示します。赤は負、青は正です。ゼロは電位では緑、積では白です。",
-         "Fig. 1   A four-molecule point-charge model. The maps show i-ESP, e-ESP and their product on the same surface. Red is negative and blue is positive. Zero is green for ESP and white for ESPAR.", 37, size=10, color=MUTED)
+    caption(404, 1, "A four-molecule point-charge model. The maps show i-ESP, e-ESP and their product on the same surface. Red is negative and blue is positive. Zero is green for ESP and white for ESPAR.")
     section(451, "GitHub Releases からダウンロード", "Download from GitHub Releases")
     text(471, RELEASES, 10.8, face="Bold", color=TEAL)
     c.linkURL(RELEASES, (X, HEIGHT-475, X+270, HEIGHT-458), relative=0)
@@ -246,16 +251,15 @@ def edition(lang, images, stats):
     text(770, "python tools/example.py demo", 10.5, X+12, "Sans", TEAL)
 
     page(2, "Theory", "中心分子の表面で2つの電位を比べる", "Two potentials at one surface point")
-    para(110, "Jmol は中心分子の CUBE の原子番号と座標からファンデルワールス（vdW）表面を作ります。中心分子の電位と周囲分子の電位を、どちらもこの表面上の同じ点 r で求めます。",
-         "Jmol builds one van der Waals (vdW) surface from the atoms in the central CUBE. Both maps use the same point r on that surface. Only the source of the potential changes.", 40)
+    para(110, "Jmol は中心分子の CUBE の原子番号と座標からファンデルワールス（vdW）表面を作ります。左図の青は中心分子がつくる ESP、緑は周辺分子がつくる ESP です。両方を表面上の同じ点 r で求めます。",
+         "Jmol builds the van der Waals (vdW) surface from the atomic numbers and coordinates in the central CUBE. ESPAR evaluates both potentials at each point r on this surface.", 40)
     shared_vertex()
-    para(345, "図 2　左図の青は中心分子、緑は周囲分子を表します。両方の電位を円周上の同じ点 r で求めます。格子の原点・間隔・点数が異なっても、両格子で表面全体を覆う必要があります。",
-         "Fig. 2   Blue marks the center and green the surroundings in the diagram. Both potentials are sampled at r on the circle. Both grids must cover the whole surface even if their origins, spacings or point counts differ.", 34, size=9.8, color=MUTED)
+    caption(345, 2, "In the schematic, blue denotes the ESP generated by the central molecule (i-ESP) and green denotes the ESP generated by the surrounding molecules (e-ESP). Both are evaluated at the same surface point r.", 9.8)
     section(392, "格子の8点から頂点の値を求める", "Interpolate from the eight corners of a cell")
-    para(403, "各 CUBE の原点を o、格子の刻みベクトルを行に並べた行列を S とします。行ベクトル u = (r − o) S<super>−1</super> で格子座標を求めます。各方向の小数部を t とし、下側に 1 − t、上側に t の重みを付けます。",
-         "Let o be the grid origin and S the matrix of step vectors stored as rows. For each CUBE, convert the row vector r to grid coordinates u = (r − o) S<super>−1</super>. Along each axis, weight the lower node by 1 − t and the upper by t, where t is the fractional position in the cell.", 62, size=10.7)
-    para(462, "3方向の重みを掛け、8隅の電位の加重和を取ります（三線形補間）。中心と周囲を別々に補間した後、同じ頂点で電位を掛けます。",
-         "Multiply the three weights at each corner and sum the eight weighted potentials. After this trilinear interpolation, multiply the two values at the same vertex.", 44)
+    para(403, "両方の格子が表面全体を覆えば、原点・間隔・点数は異なっていても構いません。各 CUBE の原点を o、刻みベクトルを行に並べた行列を S とすると、点 r の格子座標は行ベクトル u = (r − o) S<super>−1</super> です。",
+         "Both grids must cover the surface, but their origins, spacings and point counts may differ. Let o be the origin of each CUBE and S the matrix of grid step vectors stored as rows. In grid coordinates, point r becomes the row vector u = (r − o) S<super>−1</super>.", 52, size=10.7)
+    para(457, "各方向の小数部を t とし、下側に 1 − t、上側に t の重みを付けます。3方向の重みを掛けて8隅の電位の加重和を取ります（三線形補間）。こうして同じ点 r で求めた2つの電位を掛けます。",
+         "Along each axis, let t be the fractional part of the grid coordinate. Weight the lower node by 1 − t and the upper by t. Multiply the three weights at each corner and sum the eight weighted potentials (trilinear interpolation). Multiply the two ESPs at r.", 51, size=10.7)
     box(512, 67)
     formula = Paragraph("P(r)  =  φ<sub>int</sub>(r)  ×  φ<sub>ex</sub>(r)",
                         ParagraphStyle("formula", fontName="Sans", fontSize=18,
@@ -263,14 +267,16 @@ def edition(lang, images, stats):
     formula.wrap(W, 38)
     formula.drawOn(c, X, HEIGHT-543)
     text(563, "(+0.040 a.u.)  ×  (−0.030 a.u.)  =  −0.00120 (a.u.)²", 12, WIDTH/2, "Sans", INK, "center")
-    section(612, "Python で確認する", "Check the pairing in Python")
-    para(626, "ソース環境で demo フォルダを作業場所にします。各配列の k 番目が同じ頂点を指します。",
-         "Run in demo using the source environment. Index k refers to one vertex in all three arrays.", 37, size=10.5)
-    code(660, EXAMPLE)
-    text(765, "espar/core.py   calculate, Result      /      espar/cube.py   Cube.sample", 9.5, face="Sans", color=MUTED)
+    para(590, "P(r) は、クラスター中で分子間の静電的な引力（負・赤）や斥力（正・青）が示唆される領域を可視化します。力や相互作用エネルギーの大きさは直接求められません。",
+         "Mapping P(r) on the central molecule shows where electrostatic attraction (negative, red) or repulsion (positive, blue) between molecules in the cluster is likely. This product of potentials does not directly measure force or interaction energy.", 52, size=10.7)
+    section(653, "Python で確認する", "Check the pairing in Python")
+    para(661, "ソース環境で demo フォルダを作業場所にします。各配列の k 番目が同じ頂点を指します。",
+         "Run in demo using the source environment. Index k refers to one vertex in all three arrays.", 18, size=10.5)
+    code(685, EXAMPLE)
+    text(779, "espar/core.py   calculate, Result      /      espar/cube.py   Cube.sample", 9.5, face="Sans", color=MUTED)
 
     page(3, "Interpretation", "相関図から符号と分布を読む", "Read the signs and distributions")
-    para(111, "ESPAR plot の青い点はそれぞれ表面の1頂点です。横軸は中心の i-ESP、縦軸は周囲の e-ESP です。原点を通る破線で4つの象限に分かれます。",
+    para(111, "ESPAR plot の青い点はそれぞれ表面の1頂点です。横軸は中心分子の i-ESP、縦軸は周辺分子の e-ESP です。原点を通る破線で4つの象限に分かれます。",
          "Each blue dot represents a surface vertex. The horizontal axis shows i-ESP and the vertical axis shows e-ESP. Dashed lines through zero divide the plot into four quadrants.", 47)
     c.drawImage(str(images / f"{images.name}_ESPAR_plot.png"), X-6, HEIGHT-422, 268, 268)
     right = X+279
@@ -278,13 +284,12 @@ def edition(lang, images, stats):
     para(195, "異符号。電位が相補的で、静電引力への寄与を示唆します。積のマップでは赤です。",
          "Opposite signs suggest an attractive electrostatic contribution. The product map shows these regions in red.", 67, right, W-279, 10.6)
     text(268, tr("積が正   /   第 I・III 象限", "Positive   /   Quadrants I and III"), 12, right, color=BLUE)
-    para(280, "同符号。静電反発への寄与を示唆します。積のマップでは青です。",
+    para(280, "同符号。静電斥力への寄与を示唆します。積のマップでは青です。",
          "Like signs suggest a repulsive electrostatic contribution. The product map shows these regions in blue.", 67, right, W-279, 10.6)
     text(351, tr("積がゼロ   /   軸上", "Zero   /   On an axis"), 12, right, color=TEAL)
-    para(363, "白で表示します。集計上は Repulsive に含まれますが、符号から引力・反発は判定できません。",
+    para(363, "白で表示します。集計上は Repulsive に含まれますが、符号から引力・斥力は判定できません。",
          "White marks zero. The Repulsive count includes zeros by convention. Zero has no sign preference.", 67, right, W-279, 10.6)
-    para(430, "図 3　図 1 の合成例。上と右は各軸を40区間に分けた度数分布です。散布図の青色は符号を表しません。",
-         "Fig. 3   The model in Fig. 1. The top and right histograms each use 40 bins. Blue dots encode position only.", 36, size=10, color=MUTED)
+    caption(430, 3, "ESPAR plot for the cluster in Fig. 1. Each blue dot represents one surface vertex. The histograms above and to the right show the distributions of i-ESP and e-ESP, each in 40 bins.")
     box(476, 41)
     for i, key in enumerate(("vertices", "Attractive", "Repulsive", "outside")):
         label = {"vertices":"Vertices","outside":"Outside axes"}.get(key, key)
