@@ -1,4 +1,4 @@
-# ESPAR 1.0.0
+# ESPAR 1.1.0.dev1
 
 [English](README.md) · **開発者　Koichiro Omasa（大政孝一朗）** · [MIT License](LICENSE)
 
@@ -20,7 +20,7 @@ Koibuchi らが提案した **electrostatic potential-based attraction and repul
 
 ## 引用とライセンス
 
-**ソフトウェア**　Koichiro Omasa（大政孝一朗）. *ESPAR*, version 1.0.0. [引用情報](CITATION.cff)
+**ソフトウェア**　Koichiro Omasa（大政孝一朗）. *ESPAR*, version 1.1.0.dev1. [引用情報](CITATION.cff)
 
 **手法の原著**　Ryo Koibuchi, Isao Yoshikawa, Yasuhiro Shigemitsu, and Hirohiko Houjou. [Comprehensive Computational Analysis of the Polymorph-Dependent Chromism of N-Salicylideneaniline Using a Cluster Model of Molecular Crystals](https://doi.org/10.1021/acs.cgd.3c00940). *Crystal Growth & Design* **2024**, *24* (1), 238–251. §3.3 と図 9・10 を参照してください。
 
@@ -37,7 +37,7 @@ Mac でソースから実行する場合は [Mac 用ガイド](docs/LOCAL_MAC_JA
 ## 解析する
 
 1. 「CUBE pair」で中心分子単独、中心分子を除いた周囲分子の順に 2 本の CUBE を選択します。Gaussian の .out、XYZ、PDB は不要です。どちらも同じ実空間の座標系で出力した静電ポテンシャルを使います。格子の形や間隔は別々で構いません。両方の格子で中心分子の表面全体を覆ってください。
-2. 計算名を確認し「Generate」を押します。「Data and inputs」で入力ファイル名、SHA-256、原子数、格子、実測極値、色の飽和点数を確認します。分子の役割をファイル名から推測しません。
+2. 「Browse」で CUBE を選ぶと、先頭 2 行から読み取れた計算手法・基底関数と Potential の記載を各入力欄の下に表示します。対応する手法/基底関数の組み合わせを認識できない場合は「Level unknown」と表示します。Potential=SCF だけでは手法や基底関数は確定できません。コメントは作成者の記載なので、厳密な確認には元の計算ログを使ってください。計算名を確認し「Generate」を押すと「Data and inputs」で入力ファイル名、SHA-256、原子数、格子、実測極値、色の飽和点数を確認できます。
 3. マップ名をクリックして切り替えます。ドラッグで回転、Shift と左右ドラッグで画面内回転、ホイールまたはスライダーで拡大縮小します。「Reset view」で初期化します。
 4. ± の右に正の数を入力します。指数表記も使えます。内外は初期値 0.02 a.u. で連動します。独立に調整するには連動を解除します。ESPAR は初期値 0.005 (a.u.)² です。0.01 や 0.0025 も指定できます。色の変更は計算値や分類に影響しません。
 5. 保存先を選び「Save all」を押します。カラーバーの付加とバー単体 PNG の出力は個別に切り替えられます。個別保存では形式をリストで選択し「Save」を押します。保存開始時の視点と範囲を使います。日付と計算名が重複した場合はフォルダ名に連番を付けます。
@@ -50,7 +50,11 @@ Mac でソースから実行する場合は [Mac 用ガイド](docs/LOCAL_MAC_JA
 
 ### 正方形の相関図
 
+手元の数値を使うには「ESPAR plot」タブの「Open CSV / TXT…」でファイルを選びます。CUBE は不要です。CSV は UTF-8 で、先頭行を `i-ESP,e-ESP,φintφex` または `ESPint,ESPext,ESPAR` とします。先頭 2 列だけでも読み込めます。3 列目がある場合は積の整合性を確認します。TXT は「Potentials TXT」で保存した数値ファイルを選びます。
+
 「ESPAR plot」で X（Internal）と Y（External）の下限・上限を a.u. で独立に指定します。「Update plot」または Enter で反映し、「Reset plot」で両軸を ±0.2 に戻します。縦横の範囲が異なる場合も散布図枠と PNG 全体は正方形です。軸ごとの数値の縮尺は変わります。「Square PNG」に一辺の長さを 256 ～ 8192 px で入力します。初期値は 3900 px です。
+
+目盛りは下と左の外向きです。「X tick step」「Y tick step」で主目盛りの間隔を選ぶか、正の値を直接入力します。例えば X を −0.10 ～ 0.10、Y を −0.08 ～ 0.08 とし、両方に 0.02 を入力できます。主目盛りはゼロを基準に置き、副目盛りはその中間に置きます。間隔は表示幅の 1/100 ～ 1 倍です。密な場合は数字だけを間引きます。「Auto」または「Reset plot」で自動設定に戻せます。
 
 青の濃さは点の重なりで変わります。上と右のヒストグラムはそれぞれの軸の表示範囲を 40 等分します。少なくとも一方の軸で範囲を外れた点数を「Outside axes」に示します。Attractive・Repulsive は常に全頂点の集計です。
 
@@ -71,6 +75,7 @@ CUBE から出力した vertices.csv の各行は表面上の 1 頂点です。E
 | ESPint、ESPext、ESPAR の PNG | 白背景、同じ直交投影・回転・中心・倍率・照明。既定のマップ領域は 3000 × 3000 px。バーは下部に追加 |
 | ESPAR_plot.png | 3900 × 3900 px（変更可）、600 dpi。散布点と周辺ヒストグラムを青 1 色で表示。ゼロは黒の破線。初期値は両軸 ±0.2、上と右に 40 区間のヒストグラム。軸外点は集計に含む |
 | CSV、TXT | i-ESP、e-ESP、φintφex の 3 列。TXT は overlap_max、overlap_min、overlap、int_list、ex_list |
+| Min / max TXT | `_extrema.txt` に内部 ESP、外部 ESP、ESPAR の最小・最大を単位付きで出力。表示範囲によらず全頂点が対象。CUBE の計算レベルの記載も収録。単独 JVXL は格納された値域のみ。個別保存と Save all に対応 |
 | vertices.csv | 1 始まりの頂点番号と x、y、z（Å）、各マップの値 |
 | JVXL 3 本 | 共通の表面、各列の実測範囲、表示範囲、配色。Jmol で単独再読込可能 |
 | run.json | SHA-256、ソフトウェア版、視点、配色、設定、集計、出力一覧 |
@@ -100,6 +105,8 @@ python -m espar center.cube surrounding.cube --angles 30 10 0 --zoom 115 --limit
 python -m espar center.cube surrounding.cube --structure stick --transparency 62.5
 python -m espar center.cube surrounding.cube --structure ball-and-stick --transparency 50
 python -m espar table.csv --only plot --xlim -0.10 0.10 --ylim -0.08 0.08 --plot-size 3600
+python -m espar table.csv --only plot --xtick 0.05 --ytick 0.1
+python -m espar table.csv --only extrema
 python -m espar internal.jvxl external.jvxl --out results
 python -m espar table.csv --only plot
 python -m pytest -q

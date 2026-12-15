@@ -29,6 +29,27 @@ FONT = next(
 PLOT_BLUE = "#1F77B4"
 
 
+def _ticks(axis, bounds, step):
+    if step is None and bounds != DEFAULT_AXIS:
+        axis.set_major_locator(MaxNLocator(nbins=4))
+        axis.set_minor_locator(AutoMinorLocator(2))
+        return
+    step = 0.1 if step is None else step
+    axis.set_major_locator(MultipleLocator(step))
+    axis.set_minor_locator(MultipleLocator(step / 2))
+    # Keep every requested tick, thinning labels only on crowded axes.
+    intervals = (bounds[1] - bounds[0]) / step
+    stride = max(1, int(np.ceil(intervals / 10 - 1e-10)))
+
+    def label(value, _):
+        index = round(value / step)
+        if index % stride:
+            return ""
+        return f"{index * step:g}".replace("-", "−")
+
+    axis.set_major_formatter(FuncFormatter(label))
+
+
 def plot_png(result, dpi=600, settings=PlotSettings()):
     with _LOCK, matplotlib.rc_context():
         sns.set_theme(style="ticks")
@@ -43,8 +64,8 @@ def plot_png(result, dpi=600, settings=PlotSettings()):
                 "xtick.labelsize": 11,
                 "ytick.labelsize": 11,
                 "axes.linewidth": 1.2,
-                "xtick.direction": "in",
-                "ytick.direction": "in",
+                "xtick.direction": "out",
+                "ytick.direction": "out",
             }
         )
         x, y = result.internal, result.external
@@ -91,28 +112,14 @@ def plot_png(result, dpi=600, settings=PlotSettings()):
             ax.set(xlim=settings.xlim, ylim=settings.ylim)
             ax.set_xlabel("Potential (Int) (a.u.)", labelpad=10)
             ax.set_ylabel("Potential (Ex) (a.u.)", labelpad=10)
-            for axis, bounds in ((ax.xaxis, settings.xlim), (ax.yaxis, settings.ylim)):
-                if bounds != DEFAULT_AXIS:
-                    axis.set_major_locator(MaxNLocator(nbins=4))
-                    axis.set_minor_locator(AutoMinorLocator(2))
-                    continue
-                axis.set_major_locator(MultipleLocator(0.1))
-                axis.set_minor_locator(MultipleLocator(0.05))
-                axis.set_major_formatter(
-                    FuncFormatter(
-                        lambda val, _, a=axis: (
-                            ""
-                            if a == ax.xaxis and np.isclose(val, -0.2)
-                            else f"{0.0 if np.isclose(val, 0) else val:.1f}"
-                        )
-                    )
-                )
+            _ticks(ax.xaxis, settings.xlim, settings.xtick)
+            _ticks(ax.yaxis, settings.ylim, settings.ytick)
             ax.tick_params(
                 axis="both",
                 which="major",
-                direction="in",
-                top=True,
-                right=True,
+                direction="out",
+                top=False,
+                right=False,
                 length=5,
                 width=1,
                 pad=5,
@@ -120,9 +127,9 @@ def plot_png(result, dpi=600, settings=PlotSettings()):
             ax.tick_params(
                 axis="both",
                 which="minor",
-                direction="in",
-                top=True,
-                right=True,
+                direction="out",
+                top=False,
+                right=False,
                 length=3,
                 width=0.8,
             )
@@ -142,15 +149,15 @@ def plot_png(result, dpi=600, settings=PlotSettings()):
                 labelleft=False,
                 labelright=False,
             )
-            top.tick_params(axis="y", direction="in", labelsize=9, length=3)
-            right.tick_params(axis="x", direction="in", labelsize=9, length=3)
+            top.tick_params(axis="y", direction="out", labelsize=9, length=3)
+            right.tick_params(axis="x", direction="out", labelsize=9, length=3)
             top.set_ylabel("")
             right.set_xlabel("")
             for spine in ax.spines.values():
                 spine.set_linewidth(1.2)
                 spine.set_color("black")
             g.figure.subplots_adjust(
-                left=0.16, bottom=0.14, right=0.97, top=0.95, wspace=0, hspace=0
+                left=0.17, bottom=0.15, right=0.97, top=0.95, wspace=0, hspace=0
             )
             data = io.BytesIO()
             g.figure.set_dpi(draw_dpi)

@@ -75,3 +75,32 @@ def test_bad_plot_settings():
     ):
         with pytest.raises(ValueError):
             PlotSettings(**args)
+
+
+def test_outward_major_ticks_and_custom_steps(monkeypatch):
+    from espar.core import PlotSettings
+
+    result = Result([-0.05, 0, 0.04], [0.012, -0.075, 0])
+    grid = plot.sns.JointGrid(x=result.internal, y=result.external)
+    monkeypatch.setattr(plot.sns, "JointGrid", lambda **kwargs: grid)
+    cfg = PlotSettings(xlim=(-0.1, 0.1), ylim=(-0.08, 0.08), xtick=0.025, ytick=0.04)
+    plot.plot_png(result, dpi=100, settings=cfg)
+    for axis, step in [(grid.ax_joint.xaxis, cfg.xtick), (grid.ax_joint.yaxis, cfg.ytick)]:
+        np.testing.assert_allclose(np.diff(axis.get_majorticklocs()), step)
+        np.testing.assert_allclose(np.diff(axis.get_minorticklocs()), step)
+        for tick in axis.get_major_ticks() + axis.get_minor_ticks():
+            assert tick.get_tickdir() == "out"
+            assert tick.tick1line.get_visible() and not tick.tick2line.get_visible()
+    assert len(grid.ax_marg_x.patches) == len(grid.ax_marg_y.patches) == 40
+
+
+def test_bad_tick_steps():
+    import pytest
+
+    from espar.core import PlotSettings
+
+    for step in (0, -1, np.inf, np.nan, 1e-12, 0.5):
+        with pytest.raises(ValueError, match="tick step"):
+            PlotSettings(xtick=step)
+        with pytest.raises(ValueError, match="tick step"):
+            PlotSettings(ytick=step)

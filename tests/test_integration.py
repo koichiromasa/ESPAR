@@ -58,10 +58,17 @@ def test_export_and_reload(model, tmp_path):
     with Image.open(get(d, "ESPAR_plot.png")) as plot:
         assert plot.size == (3900, 3900)
         assert plot.info["dpi"][0] == pytest.approx(600, abs=0.01)
-    assert np.array_equal(read_numbers(next(d.glob("*.txt"))).product, model.product)
+    assert np.array_equal(read_numbers(d / (d.name + ".txt")).product, model.product)
+    assert "ESP Internal" in get(d, "extrema.txt").read_text()
+    summary = export(model, tmp_path, "test", s, only="extrema")
+    assert get(d, "extrema.txt").read_bytes() == get(summary, "extrema.txt").read_bytes()
     paths = [get(d, k + ".jvxl") for k in KEYS]
     pair = read_jvxl(*paths[:2])
     single = read_jvxl(paths[2])
+    summary = export(single, tmp_path, "single", only="extrema")
+    text = get(summary, "extrema.txt").read_text()
+    assert "ESPAR\t(a.u.)²" in text and "ESP Internal" not in text
+    assert "approximate" in text
     np.testing.assert_array_equal(pair.faces, model.faces)
     np.testing.assert_allclose(pair.xyz, model.xyz, atol=0.003)
     for x, y in zip(model.columns, [pair.internal, pair.external, single.data.values]):
@@ -89,6 +96,8 @@ def test_gui(model):
     app = QApplication.instance() or QApplication([])
     w = Window()
     w.loaded((model, None))
+    assert w.outputs.findData("extrema") >= 0
+    assert "Level unknown" in w.details.toPlainText()
     assert w.structure.isEnabled() and not w.transparency.isEnabled()
     w.structure.setCurrentIndex(1)
     w.transparency.setValue(6)
@@ -103,6 +112,9 @@ def test_gui(model):
     assert w.settings().structure == "ball-and-stick"
     w.bounds[0].setText("-0.01")
     w.plot_size.setValue(1821)
+    w.tick_steps[0].setCurrentText("0.025")
+    w.tick_steps[1].setEditText("0.045")
+    assert (w.settings().plot.xtick, w.settings().plot.ytick) == (0.025, 0.045)
     assert w.settings().plot.xlim == (-0.01, 0.2) and w.settings().plot.size == 1821
     w.reset_plot()
     assert w.settings().plot == Settings().plot

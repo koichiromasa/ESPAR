@@ -23,9 +23,13 @@ class PlotSettings:
     xlim: tuple[float, float] = DEFAULT_AXIS
     ylim: tuple[float, float] = DEFAULT_AXIS
     size: int = 3900
+    xtick: float | None = None
+    ytick: float | None = None
 
     def __post_init__(self):
-        for name, bounds in (("X", self.xlim), ("Y", self.ylim)):
+        for name, bounds, step in (
+            ("X", self.xlim, self.xtick), ("Y", self.ylim, self.ytick)
+        ):
             if (
                 len(bounds) != 2
                 or not np.isfinite(bounds).all()
@@ -38,6 +42,15 @@ class PlotSettings:
                 np.diff(np.linspace(*bounds, 41)) <= 0
             ):
                 raise ValueError(f"{name} axis range cannot be divided into 40 bins.")
+            if step is not None:
+                width = float(bounds[1] - bounds[0])
+                if not np.isfinite(step) or step <= 0:
+                    raise ValueError(f"{name} tick step must be positive or Auto.")
+                if width / step > 100.000001 or step > width * (1 + 1e-12):
+                    raise ValueError(
+                        f"{name} tick step must give 1–100 intervals. "
+                        f"Use {width / 100:g} to {width:g} or Auto."
+                    )
         if not isinstance(self.size, int) or not 256 <= self.size <= 8192:
             raise ValueError("Square plot size must be 256–8192 pixels.")
 
@@ -146,9 +159,9 @@ def read_numbers(path):
     try:
         if path.suffix.lower() == ".csv":
             rows = csv.reader(io.StringIO(text))
-            names = tuple(next(rows))
-            if names not in (HEADER, HEADER[:2]):
-                raise ValueError("Expected CSV columns " + ",".join(HEADER))
+            names = tuple(cell.strip() for cell in next(rows))
+            if names not in (HEADER, HEADER[:2], KEYS, KEYS[:2]):
+                raise ValueError("Expected CSV columns i-ESP, e-ESP and optional φintφex.")
             data = np.array(list(rows), float)
             if data.ndim != 2 or data.shape[1] != len(names):
                 raise ValueError("Missing CSV rows or columns.")

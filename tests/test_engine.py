@@ -130,3 +130,45 @@ def test_trailing_cube_data(tmp_path):
         f.write("junk")
     with pytest.raises(ValueError):
         Cube.read(p)
+
+
+def test_cube_reports_header_not_filename(tmp_path):
+    from espar.cube import calculation_label
+
+    path = analytic(tmp_path / "HF_central.cube", False, np.zeros(3), np.eye(3))
+    assert Cube.read(path).info["calculation"]["method"] is None
+    text = path.read_text().replace("synthetic", "synthetic pbe0/6-31+g(d,p) potential=scf")
+    path.write_text(text)
+    level = Cube.read(path).info["calculation"]
+    assert level == dict(method="PBE0", basis="6-31+G(d,p)", potential="SCF")
+    assert "PBE0/6-31+G(d,p)" in calculation_label(level)
+    path.write_text(text.replace("pbe0/6-31+g(d,p)", ""))
+    level = Cube.read(path).info["calculation"]
+    assert level == dict(method=None, basis=None, potential="SCF")
+    assert "unknown" in calculation_label(level)
+
+
+def test_replot_and_export_extrema_without_java(tmp_path, monkeypatch):
+    import json
+
+    from espar import jmol
+    from espar.core import PlotSettings
+    from espar.export import export
+
+    monkeypatch.setattr(jmol, "command", lambda: pytest.fail("unexpected Java call"))
+    p = tmp_path / "values.csv"
+    p.write_text("\ufeffi-ESP, e-ESP, φintφex\n-0.25,0.4,-0.1\n0.5,0.25,0.125\n")
+    result = read_numbers(p)
+    cfg = Settings(plot=PlotSettings(xtick=0.05, ytick=0.1, size=512))
+    folder = export(result, tmp_path, "table", cfg)
+    summary = next(folder.glob("*_extrema.txt")).read_text()
+    assert "ESP Internal\ta.u.\t-0.25\t0.5" in summary
+    assert "ESP External\ta.u.\t0.25\t0.4" in summary
+    assert "ESPAR\t(a.u.)²\t-0.1\t0.125" in summary
+    info = json.loads(next(folder.glob("*.json")).read_text())
+    assert info["statistics"]["outside"] == 2
+    assert info["settings"]["plot"]["xtick"] == 0.05
+    assert info["settings"]["plot"]["ytick"] == 0.1
+    assert next(folder.glob("*_ESPAR_plot.png")).stat().st_size > 0
+    p.write_text("ESPint,ESPext\n-0.25,0.4\n0.5,0.25\n")
+    np.testing.assert_array_equal(read_numbers(p).columns, result.columns)

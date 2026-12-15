@@ -12,6 +12,41 @@ import numpy as np
 BOHR = 0.529177210903
 
 
+def calculation_info(comments):
+    """Read explicit annotations only. CUBE comments are free text."""
+    text = " ".join(line.decode("utf-8", "replace").strip() for line in comments)
+    level = re.search(
+        r"(?<![\w./-])([A-Za-z][\w+-]*(?:\([A-Za-z0-9,]+\))?)\s*/\s*"
+        r"((?:[346]-\d+\+{0,2}G(?:\([\w,+* -]+\)|\*{0,2})?"
+        r"|STO-\d+G|(?:aug-)?cc-p[\w-]+|def2-?[\w-]+|LANL2DZ|SDD))"
+        r"(?=$|[\s,;])",
+        text,
+        re.IGNORECASE,
+    )
+    potential = re.search(r"\bpotential\s*=\s*([\w+-]+)", text, re.IGNORECASE)
+    if not potential:
+        potential = re.search(
+            r"electrostatic potential from (?:total )?([\w+-]+) density",
+            text,
+            re.IGNORECASE,
+        )
+    method = basis = None
+    if level:
+        method, basis = level.groups()
+        method = method.upper()
+        basis = re.sub(r"^([346]-\d+\+{0,2})g", r"\1G", basis, flags=re.I)
+    return dict(
+        method=method,
+        basis=basis,
+        potential=potential[1].upper() if potential else None,
+    )
+
+
+def calculation_label(info):
+    level = f"{info['method']}/{info['basis']}" if info["method"] else "Level unknown"
+    return level + (f"  ·  Potential={info['potential']}" if info["potential"] else "")
+
+
 @dataclass(frozen=True)
 class Cube:
     info: dict
@@ -86,6 +121,7 @@ class Cube:
             info = dict(
                 name=path.name,
                 sha256=hashlib.sha256(raw).hexdigest(),
+                calculation=calculation_info(comments[:2]),
                 atoms=n,
                 grid=shape,
                 unit="bohr" if factor == BOHR else "Å",

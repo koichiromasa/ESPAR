@@ -39,8 +39,12 @@ python -m espar
 
 1. Choose **CUBE pair**. Select the potential of the central molecule alone, then the potential of the surrounding molecules with the central molecule removed. Both grids must use the same Cartesian frame, potential units and reference, and must cover the entire central surface. Gaussian output logs are optional.
 2. Click **Generate**. Switch between **ESP Internal**, **ESP External** and **ESPAR** without changing the view. Use **Stick** or **Ball and stick** to see the central molecule under the surface. Jmol infers bonds from the CUBE geometry.
-3. Under **ESPAR plot**, set independent X and Y limits. The plot is square with two 40-bin marginal histograms. For comparisons, keep the map color limits, viewing direction and plot axes consistent.
+3. Under **ESPAR plot**, set independent X and Y limits. Choose or type the outward major tick spacing using **X tick step** and **Y tick step**. Use **Auto** to reset the interval. Crowded axes retain the ticks with fewer labels. The plot is square with two 40-bin marginal histograms.
 4. Choose an output directory and click **Save all**. The application exports three map PNGs, a 600 dpi plot, JVXL surfaces, numerical CSV and TXT files, vertex coordinates and a JSON record of settings and input hashes. Standalone color bars are optional.
+
+**Open CSV / TXT…** on the plot tab reads existing potential pairs directly. Use a UTF-8 CSV with the header `i-ESP,e-ESP,φintφex` or `ESPint,ESPext,ESPAR`. The third column is optional and checked against the product. You can also reload a **Potentials TXT** export.
+
+**Min / max TXT** saves a separate `_extrema.txt` table with units and full-data extrema, also included in **Save all**. The app shows recognizable method/basis and potential annotations from the two CUBE comment lines. A missing or unrecognized method/basis appears as **Level unknown**. Verify the original calculation log for provenance. The CLI accepts `--only extrema`, `--xtick` and `--ytick`.
 
 The software transforms each surface vertex into the grid coordinates of each CUBE separately and uses trilinear interpolation. Grid origins, shapes and steps may differ. Positive voxel counts specify bohr and negative counts specify angstroms. The program rejects mixed signs and vertices outside a grid.
 
@@ -63,7 +67,7 @@ Run `python -m espar --help` for other options. See the [Japanese manual](README
 
 **Software**
 
-Koichiro Omasa (大政孝一朗). *ESPAR*, version 1.0.0. [Citation metadata](CITATION.cff).
+Koichiro Omasa (大政孝一朗). *ESPAR*, version 1.1.0.dev1. [Citation metadata](CITATION.cff).
 
 **Method**
 

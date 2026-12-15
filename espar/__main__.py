@@ -43,6 +43,11 @@ def main():
         metavar=("MIN", "MAX"),
         help="External potential on the Y axis (a.u.)",
     )
+    for axis in "xy":
+        parser.add_argument(
+            f"--{axis}tick", type=float, metavar="STEP",
+            help=f"{axis.upper()} major tick interval in a.u. (default: automatic)",
+        )
     parser.add_argument(
         "--plot-size",
         type=int,
@@ -67,7 +72,7 @@ def main():
     parser.add_argument("--scales", action="store_true")
     parser.add_argument(
         "--only",
-        help="e.g. ESPAR.png / ESPint.jvxl / ESPext_scale.png / plot / csv / txt",
+        help="e.g. ESPAR.png / ESPint.jvxl / ESPext_scale.png / plot / csv / txt / extrema",
     )
     parser.add_argument(
         "--external", action="store_true", help="Single ESP External JVXL"
@@ -86,6 +91,8 @@ def main():
                 tuple(args.xlim or DEFAULT_AXIS),
                 tuple(args.ylim or DEFAULT_AXIS),
                 args.plot_size,
+                xtick=args.xtick,
+                ytick=args.ytick,
             ),
             structure=args.structure,
             transparency=args.transparency,

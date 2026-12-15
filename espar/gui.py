@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__, jmol
 from .core import KEYS, LABELS, UNITS, PlotSettings, Result, calculate, read_numbers
+from .cube import calculation_info, calculation_label
 from .export import Settings, choices, export, plot_png
 from .maps import SingleMap, documents, fields, read_jvxl
 from .render import STRUCTURES, TRANSPARENCIES, bar_image, request
@@ -263,7 +264,7 @@ class Window(QMainWindow):
         self.mode.addItems(
             [
                 "CUBE pair",
-                "Replot CSV / TXT",
+                "Replot CSV / TXT  ·  ESPAR plot",
                 "JVXL pair (approximate)",
                 "Single JVXL map",
             ]
@@ -275,6 +276,7 @@ class Window(QMainWindow):
         ]
         self.inputs = [QLineEdit(), QLineEdit()]
         self.pick = []
+        self.levels = []
         for i, (label, box) in enumerate(zip(self.file_labels, self.inputs)):
             box.setPlaceholderText("Choose a file")
             self.pick.append(
@@ -282,6 +284,16 @@ class Window(QMainWindow):
             )
             side.addWidget(label)
             row(side, box, self.pick[i])
+            level = QLabel()
+            level.setTextFormat(Qt.PlainText)
+            level.setObjectName("level")
+            level.setWordWrap(True)
+            level.setToolTip("Reported in the CUBE header. Not inferred from grid data.")
+            level.hide()
+            side.addWidget(level)
+            self.levels.append(level)
+            box.textChanged.connect(level.hide)
+            box.editingFinished.connect(lambda j=i: self.preview_header(j))
             box.textChanged.connect(self.invalidate)
         self.kind = QComboBox()
         self.kind.addItems(["Select map type", *LABELS])
@@ -421,6 +433,24 @@ class Window(QMainWindow):
             ymax,
             QLabel("a.u."),
         )
+        self.tick_steps = []
+        for axis in ("X", "Y"):
+            step = QComboBox()
+            step.setEditable(True)
+            step.setInsertPolicy(QComboBox.NoInsert)
+            step.setAccessibleName(f"{axis} major tick interval")
+            step.setToolTip("Choose or enter a step in a.u. Minor ticks are halfway between.")
+            step.addItems(["Auto", "0.01", "0.02", "0.025", "0.05", "0.1", "0.2"])
+            step.setFixedWidth(100)
+            step.currentTextChanged.connect(lambda: self.timer.start(650))
+            step.lineEdit().returnPressed.connect(self.apply)
+            self.tick_steps.append(step)
+        row(
+            controls,
+            QLabel("X tick step"), self.tick_steps[0],
+            QLabel("Y tick step"), self.tick_steps[1], QLabel("a.u."),
+            None, button("Open CSV / TXT…", self.open_numbers),
+        )
         self.plot_size = QSpinBox()
         self.plot_size.setRange(256, 8192)
         self.plot_size.setValue(PlotSettings().size)
@@ -467,6 +497,8 @@ class Window(QMainWindow):
         for w in (self.inputs[1], self.file_labels[1], self.pick[1]):
             w.setVisible(not single)
         self.kind.setVisible(mode == 3)
+        for label in self.levels:
+            label.hide()
         for box in self.inputs:
             box.clear()
         self.name.clear()
@@ -501,10 +533,35 @@ class Window(QMainWindow):
             b.setEnabled(False)
             b.setChecked(False)
 
+    def preview_header(self, index):
+        """Show the two comment lines' annotations without reading the grid."""
+        if self.mode.currentIndex() != 0:
+            return
+        path = Path(self.inputs[index].text().strip())
+        try:
+            if not path.is_file():
+                return
+            with path.open("rb") as file:
+                info = calculation_info([file.readline(4096), file.readline(4096)])
+        except (OSError, ValueError):
+            return  # Generate handles missing or unreadable files.
+        self.levels[index].setText(calculation_label(info))
+        self.levels[index].show()
+
+    def open_numbers(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open potential values", "", "Potential values (*.csv *.txt *.CSV *.TXT)"
+        )
+        if path:
+            self.mode.setCurrentIndex(1)
+            self.inputs[0].setText(path)
+            self.name.setText(Path(path).stem)
+            self.compute()
+
     def browse(self, index):
         filters = [
             "CUBE (*.cube *.cub *.CUBE *.CUB)",
-            "Potential values (*.csv *.txt)",
+            "Potential values (*.csv *.txt *.CSV *.TXT)",
             "JVXL (*.jvxl)",
             "JVXL (*.jvxl)",
         ]
@@ -513,6 +570,7 @@ class Window(QMainWindow):
         )
         if path:
             self.inputs[index].setText(path)
+            self.preview_header(index)
             if index == 0:
                 self.name.setText(Path(path).stem)
                 if self.mode.currentIndex() == 3:
@@ -599,6 +657,10 @@ class Window(QMainWindow):
         r, png = payload
         self.loaded_limits = None
         self.result = r
+        if r.source == "cube":
+            for label, item in zip(self.levels, r.inputs):
+                label.setText(calculation_label(item["calculation"]))
+                label.show()
         if not getattr(r, "atoms", None):
             self.structure.setCurrentIndex(0)
         self.structure.setEnabled(bool(getattr(r, "atoms", None)))
@@ -623,6 +685,7 @@ class Window(QMainWindow):
                     "plot": "ESPAR_plot.png",
                     "csv": "Potentials CSV",
                     "txt": "Potentials TXT",
+                    "extrema": "Min / max TXT",
                 }.get(k, k),
                 k,
             )
@@ -646,12 +709,25 @@ class Window(QMainWindow):
             xmin, xmax, ymin, ymax = (float(box.text()) for box in self.bounds)
         except ValueError as e:
             raise ValueError("Enter numeric X and Y limits.") from e
-        return PlotSettings((xmin, xmax), (ymin, ymax), self.plot_size.value())
+        steps = []
+        for axis, box in zip(("X", "Y"), self.tick_steps):
+            text = box.currentText().strip()
+            try:
+                steps.append(None if text.lower() in ("", "auto") else float(text))
+            except ValueError as e:
+                raise ValueError(f"Enter a numeric {axis} tick step or Auto.") from e
+        return PlotSettings(
+            (xmin, xmax), (ymin, ymax), self.plot_size.value(),
+            xtick=steps[0], ytick=steps[1],
+        )
 
     def reset_plot(self):
         defaults = PlotSettings()
         for box, val in zip(self.bounds, (*defaults.xlim, *defaults.ylim)):
             box.setText(str(val))
+        for box in self.tick_steps:
+            box.setCurrentIndex(0)
+            box.setCurrentText("Auto")
         self.plot_size.setValue(defaults.size)
         self.apply()
 
@@ -739,6 +815,7 @@ class Window(QMainWindow):
             for item in r.inputs:
                 lines.append(item["name"])
                 if "grid" in item:
+                    lines.append("CUBE header  " + calculation_label(item["calculation"]))
                     lines.append(
                         f"{item['atoms']} atoms    Grid {item['grid']}    {item['unit']}"
                     )
@@ -748,9 +825,9 @@ class Window(QMainWindow):
             self.all.setEnabled(self.task is None)
             self.statusBar().clearMessage()
             if isinstance(r, Result) and s.plot != self.current_plot:
-                if self.current_plot and (s.plot.xlim, s.plot.ylim) == (
-                    self.current_plot.xlim,
-                    self.current_plot.ylim,
+                if (
+                    self.current_plot
+                    and replace(s.plot, size=self.current_plot.size) == self.current_plot
                 ):
                     # A change in export resolution does not change the preview.
                     self.current_plot = s.plot

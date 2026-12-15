@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "espar"
-version = "1.0.0"
+version = "1.1.0.dev1"
 requires-python = ">=3.11"
 description = "Visualize electrostatic complementarity in molecular crystals with ESPAR maps and plots"
 authors = [{name = "Koichiro Omasa (大政孝一朗)"}]

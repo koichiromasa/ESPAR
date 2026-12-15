@@ -26,7 +26,7 @@ codesign --verify --verbose=2 dist/mac-local/ESPAR.app
 open dist/mac-local/ESPAR.app
 ```
 
-生成物は dist/mac-local/ESPAR.app と dist/mac-local/ESPAR-1.0.0-macos-arm64.zip です。ローカルビルドの署名は開発用です。一般配布には Developer ID による署名と公証を別途確認してください。起動できない場合は dist/mac-local/ESPAR.app/Contents/MacOS/ESPAR をターミナルから実行し、エラーを確認します。解析済みのファイル名や座標を含むログを共有する際は研究データを取り除いてください。
+生成物は dist/mac-local/ESPAR.app と同じフォルダにある ESPAR-バージョン-macos-arm64.zip です。ローカルビルドの署名は開発用です。一般配布には Developer ID による署名と公証を別途確認してください。起動できない場合は dist/mac-local/ESPAR.app/Contents/MacOS/ESPAR をターミナルから実行し、エラーを確認します。解析済みのファイル名や座標を含むログを共有する際は研究データを取り除いてください。
 
 ## 合成データでの動作確認
 

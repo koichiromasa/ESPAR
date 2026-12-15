@@ -1,6 +1,8 @@
 QWidget { background: #f2f5f8; color: #1e3548; font-size: 13px; }
 QLabel#logo { font-size: 26px; font-weight: 800; color: #13424e; letter-spacing: 2px; }
 QLabel#section { color: #40616e; font-weight: 700; padding-top: 5px; }
+QLabel#level { color: #14635e; font-size: 12px; }
+QComboBox:editable QLineEdit { border: none; padding: 0; }
 QLabel#summary { font-weight: 600; font-size: 14px; padding: 9px 6px; }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit { background: white; border: 1px solid #d1dbe1; padding: 5px; border-radius: 5px; selection-background-color: #16796e; }
 QLineEdit:focus, QComboBox:focus { border: 1px solid #19857a; }

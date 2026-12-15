@@ -8,10 +8,12 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
 JAVA = "zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64"
 SHA = "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d"
 PY = "cpython-3.12.16-macos-aarch64-none"
@@ -106,8 +108,8 @@ def bundle(cache, dest):
         CFBundlePackageType="APPL",
         CFBundleIconFile="ESPAR.icns",
         CFBundleDisplayName="ESPAR",
-        CFBundleShortVersionString="1.0.0",
-        CFBundleVersion="1",
+        CFBundleShortVersionString=VERSION.split(".dev")[0],
+        CFBundleVersion="2",
         LSMinimumSystemVersion="14.0",
         NSHighResolutionCapable=True,
         CFBundleDevelopmentRegion="en",
@@ -200,7 +202,7 @@ def bundle(cache, dest):
     else:
         run(cache / "rcodesign", "sign", "--shallow", app)
     copy_project_files(dest)
-    archive = dest / "ESPAR-1.0.0-macos-arm64.zip"
+    archive = dest / f"ESPAR-{VERSION}-macos-arm64.zip"
     run(
         "zip",
         "-q",

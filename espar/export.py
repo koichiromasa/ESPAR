@@ -10,7 +10,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from . import __version__, jmol
-from .core import KEYS, SCHEMES, UNITS, Result, csv_text, txt_text
+from .core import KEYS, LABELS, SCHEMES, UNITS, Result, csv_text, txt_text
+from .cube import calculation_label
 from .maps import documents, fields
 from .plot import FONT, plot_png
 from .render import Settings, bar_image, camera, render, with_bar
@@ -88,7 +89,28 @@ def choices(result):
         items["vertices.csv"] = "_vertices.csv"
     if isinstance(result, Result):
         items.update({"plot": "_ESPAR_plot.png", "csv": ".csv", "txt": ".txt"})
+    items["extrema"] = "_extrema.txt"
     return items
+
+
+def extrema_text(result):
+    """Report the full data range independently of axis and color limits."""
+    stats = result.stats()
+    lines = [
+        "ESPAR  |  Minimum and maximum over all vertices",
+        f"Vertices\t{stats['vertices']}",
+        f"Source\t{result.source}",
+    ]
+    if result.source.startswith("jvxl"):
+        lines.append("JVXL values are approximate. Single maps use stored data bounds.")
+    if result.source == "cube":
+        for role, item in zip(("Internal", "External"), result.inputs):
+            lines.append(f"{role} CUBE header\t{calculation_label(item['calculation'])}")
+    lines.extend(["", "Quantity\tUnit\tMinimum\tMaximum"])
+    for i in fields(result):
+        low, high = stats["extrema"][KEYS[i]]
+        lines.append(f"{LABELS[i]}\t{UNITS[i]}\t{low}\t{high}")
+    return "\n".join(lines) + "\n"
 
 
 def export(result, folder, name, settings=Settings(), only=None):
@@ -120,6 +142,8 @@ def export(result, folder, name, settings=Settings(), only=None):
             path("csv").write_text(csv_text(result), encoding="utf-8")
         if "txt" in selected:
             path("txt").write_text(txt_text(result), encoding="utf-8")
+        if "extrema" in selected:
+            path("extrema").write_text(extrema_text(result), encoding="utf-8")
         if "plot" in selected:
             path("plot").write_bytes(plot_png(result, settings=settings.plot))
         if "vertices.csv" in selected:
@@ -142,7 +166,9 @@ def export(result, folder, name, settings=Settings(), only=None):
                     )
                 )
         images = {}
-        for i, doc in documents(result, settings.limits).items():
+        needs_maps = any(k.endswith((".jvxl", ".png")) for k in selected)
+        docs = documents(result, settings.limits) if needs_maps else {}
+        for i, doc in docs.items():
             k = KEYS[i]
             if k + ".jvxl" in selected:
                 path(k + ".jvxl").write_bytes(doc)
