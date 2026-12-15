@@ -45,14 +45,16 @@ from .render import STRUCTURES, TRANSPARENCIES, bar_image, request, stage_render
 class Task(QThread):
     done = Signal(object)
     failed = Signal(str)
+    advanced = Signal()
 
-    def __init__(self, fn, parent):
+    def __init__(self, fn, parent, *, staged=False):
         super().__init__(parent)
         self.fn = fn
+        self.staged = staged
 
     def run(self):
         try:
-            value = self.fn()
+            value = self.fn(self.advanced.emit) if self.staged else self.fn()
         except Exception as e:
             self.failed.emit(str(e))
         else:
@@ -496,11 +498,26 @@ class Window(QMainWindow):
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.tabs.addTab(self.details, "Data and inputs")
+        self.steps = ()
+        self.progress_box = QWidget()
+        self.progress_box.setFixedWidth(179)
+        meter = QHBoxLayout(self.progress_box)
+        meter.setContentsMargins(0, 0, 4, 0)
+        meter.setSpacing(8)
         self.progress = QProgressBar()
-        self.progress.setRange(0, 0)
-        self.progress.setMaximumWidth(155)
-        self.progress.hide()
-        self.statusBar().addPermanentWidget(self.progress)
+        self.progress.setFixedSize(125, 8)
+        self.progress.setTextVisible(False)
+        self.percent_done = QLabel()
+        self.percent_done.setObjectName("percentDone")
+        self.percent_done.setFixedWidth(42)
+        self.percent_done.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        meter.addWidget(self.progress)
+        meter.addWidget(self.percent_done)
+        self.progress_box.hide()
+        self.statusBar().addPermanentWidget(self.progress_box)
+        self.hide_meter = QTimer(self)
+        self.hide_meter.setSingleShot(True)
+        self.hide_meter.timeout.connect(self.progress_box.hide)
         self.index = 0
         self.invalidate()
 
@@ -566,6 +583,7 @@ class Window(QMainWindow):
 
     def invalidate(self, *args):
         self.timer.stop()
+        self.clear_progress()
         self.preview.stop()
         self.result = None
         self.current_plot = None
@@ -654,20 +672,52 @@ class Window(QMainWindow):
             self.output.setText(folder)
 
     def problem(self, msg):
+        self.clear_progress()
         self.statusBar().showMessage("Could not complete the operation.")
         QMessageBox.warning(self, "ESPAR", msg)
 
-    def start(self, message, fn, callback):
+    def clear_progress(self):
+        self.steps = ()
+        self.hide_meter.stop()
+        self.progress_box.hide()
+
+    def advance_progress(self):
+        if not self.steps:
+            return
+        self.step += 1
+        value = round(100 * self.step / len(self.steps))
+        self.progress.setValue(value)
+        self.percent_done.setText(f"{value}%")
+        self.statusBar().showMessage(self.steps[self.step])
+
+    def generated(self):
+        if not self.steps:
+            return
+        self.steps = ()
+        self.progress.setValue(100)
+        self.percent_done.setText("100%")
+        self.statusBar().showMessage("Ready")
+        self.hide_meter.start(1400)
+
+    def start(self, message, fn, callback, *, steps=()):
         if self.task is not None:
             return
+        self.clear_progress()
+        self.steps = steps
+        self.step = 0
         self.statusBar().showMessage(message)
-        self.progress.show()
+        self.progress.setRange(0, 100 if steps else 0)
+        self.progress.setValue(0)
+        self.percent_done.setText("0%")
+        self.percent_done.setVisible(bool(steps))
+        self.progress_box.show()
         self.panel.setEnabled(False)
         self.demo_action.setEnabled(False)
         self.previous_focus = self.plot_controls.focusWidget()
         self.plot_controls.setEnabled(False)
         self.all.setEnabled(False)
-        self.task = Task(fn, self)
+        self.task = Task(fn, self, staged=bool(steps))
+        self.task.advanced.connect(self.advance_progress)
         self.task.done.connect(callback)
         self.task.failed.connect(self.problem)
         self.task.finished.connect(self.finished)
@@ -680,7 +730,8 @@ class Window(QMainWindow):
         if self.previous_focus and self.plot_controls.isVisible():
             self.previous_focus.setFocus()
         self.all.setEnabled(self.one.isEnabled())
-        self.progress.hide()
+        if not self.steps and not self.hide_meter.isActive():
+            self.progress_box.hide()
         self.task.deleteLater()
         self.task = None
 
@@ -703,18 +754,32 @@ class Window(QMainWindow):
             self.name.setText(Path(a).stem)
         self.invalidate()
 
-        def work():
+        steps = [
+            ["Reading central CUBE…", "Reading surrounding CUBE…", "Building vdW surface…",
+             "Sampling internal ESP…", "Sampling external ESP…"],
+            ["Reading potential values…"],
+            ["Reading JVXL pair…"],
+            ["Reading JVXL map…"],
+        ][mode]
+        if mode != 3:
+            steps.append("Drawing ESPAR plot…")
+        steps.append("Displaying plot…" if mode == 1 else "Rendering 3D map…")
+
+        def work(advance):
             if mode == 0:
-                r = calculate(a, b)
+                r = calculate(a, b, advance=advance)
             elif mode == 1:
                 r = read_numbers(a)
             else:
                 r = read_jvxl(a, b if mode == 2 else None, slot)
-            return r, plot_png(r, dpi=145, settings=plot) if isinstance(
-                r, Result
-            ) else None
+            advance()
+            if isinstance(r, Result):
+                png = plot_png(r, dpi=145, settings=plot)
+                advance()
+                return r, png
+            return r, None
 
-        self.start("Preparing data and images…", work, self.loaded)
+        self.start(steps[0], work, self.loaded, steps=steps)
 
     def loaded(self, payload):
         r, png = payload
@@ -754,8 +819,14 @@ class Window(QMainWindow):
             )
         self.angles = (0.0, 0.0, 0.0)
         self.zoom.setValue(100)
-        self.apply()
-        if self.one.isEnabled():
+        if not self.apply():
+            self.clear_progress()
+        elif self.steps and r.xyz is not None:
+            # Jmol renders the first frame asynchronously after the worker exits.
+            self.statusBar().showMessage(self.steps[-1])
+        elif self.steps:
+            self.generated()
+        else:
             self.statusBar().showMessage("Ready")
 
     def update_summary(self, r, plot):
@@ -902,10 +973,12 @@ class Window(QMainWindow):
                     )
                 else:
                     self.timer.start(350)
+            return True
         except Exception as e:
             self.statusBar().showMessage(str(e))
             self.one.setEnabled(False)
             self.all.setEnabled(False)
+            return False
 
     def switch(self, index):
         self.index = index
@@ -917,6 +990,7 @@ class Window(QMainWindow):
 
     def present(self, pix):
         self.canvas.show_image(pix)
+        self.generated()
 
     def update_bar(self, *args):
         if (

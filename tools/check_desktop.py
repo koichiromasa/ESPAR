@@ -91,6 +91,10 @@ def main():
                           java=Path(jmol.command()[0]).name), ensure_ascii=False), flush=True)
     if sys.platform == "win32":
         assert app.platformName() == "windows"
+        if (Path(sys.executable).parent.parent / "ESPAR.exe").is_file():
+            root = Path(sys.executable).resolve().parent.parent
+            assert jmol.RUNTIME == root / "runtime"
+            assert Path(jmol.command()[0]) == root / "java/bin/java.exe"
     if sys.platform in ("win32", "darwin"):
         assert face.family() == bar_font == "Arial"
     assert face.pixelSize() == 13
@@ -100,9 +104,17 @@ def main():
     parent.mkdir()
     with patch.object(gui.QMessageBox, "warning", lambda w, title, text: errors.append(text)):
         try:
+            percentages = []
+            window.progress.valueChanged.connect(percentages.append)
             with patch.object(gui.QFileDialog, "getExistingDirectory", return_value=str(parent)):
                 window.demo_action.trigger()
+            assert window.percent_done.text() == "0%"
+            assert window.progress_box.isVisible()
             frame()
+            assert percentages == [0, 14, 29, 43, 57, 71, 86, 100], percentages
+            assert window.percent_done.text() == "100%"
+            print("Generate", percentages, flush=True)
+            capture("complete")
             result = window.result
             stats = result.stats()
             assert stats["vertices"] == 738 and stats["Attractive"] == 467 and stats["Repulsive"] == 271
@@ -152,6 +164,7 @@ def main():
             with patch.object(gui.QFileDialog, "getOpenFileName", return_value=(str(csv_path), "")):
                 window.open_numbers()
             wait(lambda: window.result is not None)
+            assert window.percent_done.text() == "100%"
             assert window.result.source == "numeric" and not window.tabs.isTabEnabled(0)
             np.testing.assert_array_equal(window.result.columns, result.columns)
             capture("replot")

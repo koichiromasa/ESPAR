@@ -18,4 +18,6 @@ QTabBar::tab { padding: 9px 20px; color: #637888; }
 QTabBar::tab:selected { color: #106c68; border-bottom: 3px solid #106c68; font-weight: 700; }
 QPlainTextEdit { padding: 14px; font-size: 14px; }
 QStatusBar { color: #42636d; }
-QProgressBar::chunk { background: #106c68; }
+QProgressBar { border: none; background: #d8e5e8; border-radius: 4px; }
+QProgressBar::chunk { background: #106c68; border-radius: 4px; }
+QLabel#percentDone { color: #106c68; font-weight: 700; }

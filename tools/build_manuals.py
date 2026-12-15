@@ -109,25 +109,123 @@ def edition(lang, images, stats):
         text(y+20, label, 10.6, face="Bold", color=TEAL)
         para(y+5, jp, en, h-7, X+offset, W-offset, size=10.5)
 
-    page(1, "Quick start", "2つの電位を、同じ分子表面で見る", "Two potentials on one molecular surface")
-    para(112, "中心分子と周囲分子がつくる静電ポテンシャル（ESP）を比較します。左から右へ同じ場所を追い、2つの電位の符号が積の色にどう表れるかを見てください。",
-         "Compare the electrostatic potentials (ESPs) of a molecule and its neighbors. Follow one patch from left to right to see how the two signs determine the product.", 44, size=12)
+    def molecule(x, y, sites, scale, color):
+        """Draw the demo's O-H bonds in projection. Colors identify the ESP source."""
+        _, _, ox, oy, _ = sites[0]
+        atoms = [(x + (a-ox)*scale, HEIGHT-y + (b-oy)*scale)
+                 for _, _, a, b, _ in sites]
+        c.saveState()
+        c.setStrokeColor(HexColor(color))
+        c.setLineWidth(.38*scale)
+        for hx, hy in atoms[1:]:
+            c.line(*atoms[0], hx, hy)
+        c.setFillColor(HexColor(color))
+        c.circle(*atoms[0], .79*scale, fill=1, stroke=0)
+        c.setFillColor(HexColor("#FFFFFF"))
+        c.setLineWidth(.15*scale)
+        for hx, hy in atoms[1:]:
+            c.circle(hx, hy, .48*scale, fill=1)
+        c.restoreState()
+
+    def leader(points, color):
+        c.setStrokeColor(HexColor(color))
+        c.setLineWidth(1)
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            c.line(x1, HEIGHT-y1, x2, HEIGHT-y2)
+
+    def neighbor(x, y, index, half):
+        c.setStrokeColor(HexColor(TEAL))
+        c.setFillColor(HexColor("#CEEFDD"))
+        c.setLineWidth(1.1)
+        c.rect(x-half, HEIGHT-y-half, 2*half, 2*half, fill=1)
+        molecule(x, y-2, SURROUNDINGS[3*index:3*index+3], half*.39, TEAL)
+
+    def cluster():
+        for i, (x, y) in enumerate(((69, 206), (108, 128), (186, 201))):
+            neighbor(x, y, i, 19)
+        c.setLineWidth(1.5)
+        c.setStrokeColor(HexColor(BLUE))
+        c.setFillColor(HexColor("#A7D2F8"))
+        c.circle(123, HEIGHT-173, 22, fill=1)
+        molecule(123, 170, CENTER, 8.8, BLUE)
+        leader([(145, 173), (171, 134), (230, 134)], BLUE)
+        leader([(205, 201), (220, 187), (230, 187)], TEAL)
+        for y, color, jp, en, desc_jp, desc_en in (
+            (138, BLUE, "中心分子", "Central molecule",
+             "注目する1分子だけがつくる静電ポテンシャル（ESP）を i-ESP と呼びます。",
+             "The selected molecule alone produces the internal electrostatic potential (i-ESP)."),
+            (191, TEAL, "周囲分子", "Surrounding molecules",
+             "中心分子を除いた残りの分子（ここでは3分子）がつくる電位を e-ESP と呼びます。",
+             "The other molecules in the cluster (three here) produce the external potential (e-ESP)."),
+        ):
+            text(y, tr(jp, en), 12, 240, "Bold", color)
+            para(y+5, desc_jp, desc_en, 35, 240, X+W-240, size=10.6)
+
+    def shared_vertex():
+        # The fill identifies the source of each potential, never the extent of a grid.
+        cx, cy, radius = 141, 237, 53
+        box(152, 182, "#CEEFDD", 50, 182)
+        c.setStrokeColor(HexColor("#72B99A"))
+        c.setLineWidth(.9)
+        c.rect(50, HEIGHT-334, 182, 182)
+        text(174, "External", 12, 89, "Bold", TEAL, "center")
+        for i, (x, y) in enumerate(((73, 275), (163, 165), (208, 275))):
+            molecule(x, y, SURROUNDINGS[3*i:3*i+3], 7, TEAL)
+
+        c.setLineWidth(1.5)
+        c.setStrokeColor(HexColor(INK))
+        c.setFillColor(HexColor("#A7D2F8"))
+        c.circle(cx, HEIGHT-cy, radius, fill=1)
+        molecule(cx, cy-15, CENTER, 13, BLUE)
+        text(cy+26, "Internal", 12, cx, "Bold", "#103F72", "center")
+        leader([(cx, cy+radius), (cx, 306)], INK)
+        text(319, tr("中心分子の vdW 表面", "Central vdW surface"),
+             10.6, cx, "Bold", INK, "center")
+        rx = cx+radius
+        leader([(rx, cy), (252, cy)], INK)
+        c.setFillColor(HexColor("#071924"))
+        c.setStrokeColor(HexColor("#FFFFFF"))
+        c.setLineWidth(1.35)
+        c.circle(rx, HEIGHT-cy, 5.2, fill=1)
+        text(cy-8, "r", 14, rx+6, "Bold", INK)
+
+        # Both maps reuse Fig. 1's camera and the same central surface.
+        for i, (key, label, jp, en) in enumerate((
+            ("ESPint", "i-ESP", "中心分子だけがつくる電位", "Potential of the central molecule alone"),
+            ("ESPext", "e-ESP", "周囲分子だけがつくる電位", "Potential of the surroundings alone"),
+        )):
+            y = 193 + 88*i
+            color = TEAL if i else BLUE
+            grid = "External" if i else "Internal"
+            leader([(252, cy), (252, y), (274, y)], color)
+            c.drawImage(str(images / f"{images.name}_{key}.png"),
+                        275, HEIGHT-y-42, 84, 84, preserveAspectRatio=True)
+            text(y-14, f"{label}   /   ESP {grid}", 12, 367, "Bold", color)
+            text(y+5, tr(jp, en), 10.5, 367, "Sans", INK)
+            text(y+22, tr(f"{grid} grid から点 r で補間",
+                          f"Sample the {grid.lower()} grid at r."),
+                 10.1, 367, "Sans", MUTED)
+        rule(cy, 276, X+W-276)
+
+    page(1, "Quick start", "クラスターの中の1分子に注目する", "One molecule in a cluster")
+    cluster()
+    rule(239)
     for i, (key, label) in enumerate(zip(("ESPint", "ESPext", "ESPAR"),
                                        ("i-ESP", "e-ESP", "ESPAR"))):
         x = X + (i+.5)*W/3
-        text(180, label, 13, x, "Bold", INK, "center")
-        c.drawImage(str(images / f"{images.name}_{key}.png"), x-82, HEIGHT-353,
-                    164, 164, preserveAspectRatio=True)
+        text(258, label, 13, x, "Bold", INK, "center")
+        c.drawImage(str(images / f"{images.name}_{key}.png"), x-58, HEIGHT-375,
+                    116, 116, preserveAspectRatio=True)
         palette = PALETTES[i]
         step = 128/len(palette)
         for j, color in enumerate(palette):
-            box(358, 5, color, x-64+j*step, step+.18)
+            box(375, 5, color, x-64+j*step, step+.18)
         limit = "0.015" if i == 2 else "0.10"
-        text(376, "−"+limit, 8.6, x-64)
-        text(376, "0  "+("(a.u.)²" if i==2 else "a.u."), 8.6, x, align="center")
-        text(376, "+"+limit, 8.6, x+64, align="right")
-    para(393, "図 1　合成点電荷モデル。表面の形と視点は共通です。電位は赤・緑・青、積は赤・白・青の順に負・ゼロ・正を表します。",
-         "Fig. 1   Synthetic point charges. All views share a mesh and camera. The two ESP scales run from red through green to blue. The product runs from red through white to blue.", 40, size=10, color=MUTED)
+        text(393, "−"+limit, 8.6, x-64)
+        text(393, "0  "+("(a.u.)²" if i==2 else "a.u."), 8.6, x, align="center")
+        text(393, "+"+limit, 8.6, x+64, align="right")
+    para(404, "図 1　4分子の点電荷モデル。中心分子の同じ表面に i-ESP、e-ESP、両者の積（ESPAR）を示します。赤は負、青は正です。ゼロは電位では緑、積では白です。",
+         "Fig. 1   A four-molecule point-charge model. The maps show i-ESP, e-ESP and their product on the same surface. Red is negative and blue is positive. Zero is green for ESP and white for ESPAR.", 37, size=10, color=MUTED)
     section(451, "GitHub Releases からダウンロード", "Download from GitHub Releases")
     text(471, RELEASES, 10.8, face="Bold", color=TEAL)
     c.linkURL(RELEASES, (X, HEIGHT-475, X+270, HEIGHT-458), relative=0)
@@ -138,8 +236,8 @@ def edition(lang, images, stats):
         "Open ESPAR.app on Mac or ESPAR.exe on Windows. In the first Browse field, choose the ESP of the central molecule alone.", 40)
     row(611, "2   Surroundings", "下段は中心を除いた周囲の電位です。座標系、電位の基準と単位（a.u.）は共通にします。Gaussian の .out は不要です。",
         "Select the ESP of the surroundings without the center. Match the frame, potential reference and units (a.u.). No .out is required.", 40)
-    row(651, "3   Generate", "3D maps で表示を切り替え、ドラッグで回転、ホイールで拡大します。Stick と Surface transparency で原子の位置を確認します。",
-        "Switch maps, drag to rotate and scroll to zoom. Use Stick and Surface transparency to identify atoms under a patch.", 40)
+    row(651, "3   Generate", "右下の％は工程ごとの進捗です。3D maps でドラッグして回転、ホイールで拡大縮小します。Stick で骨格を重ねます。",
+        "The percentage at bottom right tracks completed steps. In 3D maps, drag to rotate, scroll to zoom and choose Stick to show bonds.", 40)
     row(691, "4   Save all", "Folder で保存先を選びます。単独の図には Save を使います。既存 CSV は 3 ページ、保存形式は 4 ページを参照してください。",
         "Choose a Folder. Use Save for one figure. See page 3 for CSV input and page 4 for output formats.", 40)
     box(737, 42)
@@ -147,33 +245,16 @@ def edition(lang, images, stats):
          "Choose Help → Create demo… or run the following command in the source environment.", 17, X+12, W-24, 9.8)
     text(770, "python tools/example.py demo", 10.5, X+12, "Sans", TEAL)
 
-    page(2, "Theory", "周囲の電位をどこで評価するか", "Where is the external potential sampled?")
-    para(111, "中心分子の CUBE にある原子番号と座標から、Jmol がファンデルワールス（vdW）表面を一度だけ作ります。周囲の電位も、この表面の各頂点 r で読み取ります。",
-         "Jmol constructs one van der Waals (vdW) surface from the atomic numbers and positions in the central CUBE. ESPAR samples both potential fields at each vertex r of this surface.", 57)
-    # Two registered slices with different origins and spacing. The marker is common.
-    for i, (spacing, label) in enumerate(((14, "Internal grid"), (22, "External grid"))):
-        cx, cy = X + (i+.5)*W/2, HEIGHT - 240
-        box(168, 138, "#F1F6F8", cx-115, 230)
-        c.setStrokeColor(HexColor("#B9D2DA"))
-        c.setLineWidth(.65)
-        for d in range(-110+i*6, 111, spacing):
-            c.line(cx+d, cy-59, cx+d, cy+66)
-        for d in range(-56, 67, spacing):
-            c.line(cx-110, cy+d, cx+110, cy+d)
-        c.setFillColor(HexColor("#FFFFFF"))
-        c.setStrokeColor(HexColor(TEAL))
-        c.setLineWidth(2)
-        c.ellipse(cx-77, cy-42, cx+63, cy+42, fill=1)
-        c.setFillColor(HexColor(RED))
-        c.circle(cx+49, cy+25.2, 4.4, stroke=0, fill=1)
-        text(205, "r", 14, cx+56, "Bold", RED)
-        text(244, label, 11, cx-7, "Bold", TEAL, "center")
-    para(315, "図 2　格子の断面を模式的に示します。赤い点は同じ空間座標です。格子点数や間隔、原点が違っても、両格子が表面全体を覆えば補間できます。",
-         "Fig. 2   Schematic slices. Both red dots mark the same position. Grid origins, spacings and dimensions may differ. Both grids must cover the entire surface.", 36, size=10, color=MUTED)
-    section(382, "格子の8点から頂点の値を求める", "Interpolate from the eight corners of a cell")
-    para(397, "各 CUBE の原点を o、格子の刻みベクトルを行に並べた行列を S とします。行ベクトル u = (r − o) S<super>−1</super> で格子座標を求めます。各方向の小数部を t とし、下側に 1 − t、上側に t の重みを付けます。",
+    page(2, "Theory", "中心分子の表面で2つの電位を比べる", "Two potentials at one surface point")
+    para(110, "Jmol は中心分子の CUBE の原子番号と座標からファンデルワールス（vdW）表面を作ります。中心分子の電位と周囲分子の電位を、どちらもこの表面上の同じ点 r で求めます。",
+         "Jmol builds one van der Waals (vdW) surface from the atoms in the central CUBE. Both maps use the same point r on that surface. Only the source of the potential changes.", 40)
+    shared_vertex()
+    para(345, "図 2　左図の青は中心分子、緑は周囲分子を表します。両方の電位を円周上の同じ点 r で求めます。格子の原点・間隔・点数が異なっても、両格子で表面全体を覆う必要があります。",
+         "Fig. 2   Blue marks the center and green the surroundings in the diagram. Both potentials are sampled at r on the circle. Both grids must cover the whole surface even if their origins, spacings or point counts differ.", 34, size=9.8, color=MUTED)
+    section(392, "格子の8点から頂点の値を求める", "Interpolate from the eight corners of a cell")
+    para(403, "各 CUBE の原点を o、格子の刻みベクトルを行に並べた行列を S とします。行ベクトル u = (r − o) S<super>−1</super> で格子座標を求めます。各方向の小数部を t とし、下側に 1 − t、上側に t の重みを付けます。",
          "Let o be the grid origin and S the matrix of step vectors stored as rows. For each CUBE, convert the row vector r to grid coordinates u = (r − o) S<super>−1</super>. Along each axis, weight the lower node by 1 − t and the upper by t, where t is the fractional position in the cell.", 62, size=10.7)
-    para(461, "3方向の重みを掛け、8隅の電位の加重和を取ります（三線形補間）。中心と周囲を別々に補間した後、同じ頂点で電位を掛けます。",
+    para(462, "3方向の重みを掛け、8隅の電位の加重和を取ります（三線形補間）。中心と周囲を別々に補間した後、同じ頂点で電位を掛けます。",
          "Multiply the three weights at each corner and sum the eight weighted potentials. After this trilinear interpolation, multiply the two values at the same vertex.", 44)
     box(512, 67)
     formula = Paragraph("P(r)  =  φ<sub>int</sub>(r)  ×  φ<sub>ex</sub>(r)",

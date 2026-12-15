@@ -121,14 +121,25 @@ class Result:
         )
 
 
-def calculate(center, surrounding):
-    a, b = Cube.read(center), Cube.read(surrounding)
+def calculate(center, surrounding, *, advance=None):
+    """Sample the two CUBEs, optionally reporting each completed intermediate step."""
+    a = Cube.read(center)
+    if advance:
+        advance()
+    b = Cube.read(surrounding)
+    if advance:
+        advance()
     try:
         xyz, faces, template = jmol.surface(a.atoms)
     except (ValueError, RuntimeError, OSError) as e:
         raise ValueError(f"{center}: {e}") from e
+    if advance:
+        advance()
+    internal = a.sample(xyz)
+    if advance:
+        advance()
     return Result(
-        a.sample(xyz),
+        internal,
         b.sample(xyz),
         (a.info, b.info),
         xyz,

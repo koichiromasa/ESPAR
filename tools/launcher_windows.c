@@ -16,10 +16,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE prev, PWSTR args, int show) {
     *wcsrchr(root, L'\\') = 0;
     swprintf(home, 32768, L"%ls\\python", root);
     swprintf(dll, 32768, L"%ls\\python312.dll", home);
-    swprintf(path, 32768, L"%ls\\runtime", root);
-    SetEnvironmentVariableW(L"ESPAR_RUNTIME", path);
-    swprintf(path, 32768, L"%ls\\java\\bin\\java.exe", root);
-    SetEnvironmentVariableW(L"ESPAR_JAVA", path);
     SetEnvironmentVariableW(L"MPLBACKEND", L"Agg");
     SetEnvironmentVariableW(L"QT_PLUGIN_PATH", NULL);
     SetEnvironmentVariableW(L"QT_QPA_PLATFORM_PLUGIN_PATH", NULL);

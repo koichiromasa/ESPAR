@@ -19,8 +19,8 @@ SHA = "888995f738298e22c34c3e4bf72230573360e4b63a19455ec76c0bf59235a972"
 CHECK = r"""@echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-set "ESPAR_RUNTIME=%CD%\runtime"
-set "ESPAR_JAVA=%CD%\java\bin\java.exe"
+set "ESPAR_RUNTIME="
+set "ESPAR_JAVA="
 set "QT_PLUGIN_PATH="
 set "QT_QPA_PLATFORM_PLUGIN_PATH="
 set "QT_QPA_PLATFORM=windows"

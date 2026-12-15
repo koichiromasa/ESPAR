@@ -40,6 +40,52 @@ def test_palette(tmp_path):
     assert not packed
 
 
+def test_two_grids_sample_the_exact_same_surface(tmp_path, monkeypatch):
+    from espar.cube import Cube
+
+    a = analytic(tmp_path / "a.cube", True, np.full(3, -2.8), np.eye(3) * 0.4)
+    b = analytic(tmp_path / "b.cube", False, np.full(3, -3.6), np.eye(3) * 0.5)
+    positions = []
+    sample = Cube.sample
+
+    def record(self, xyz):
+        positions.append(xyz.copy())
+        return sample(self, xyz)
+
+    monkeypatch.setattr(Cube, "sample", record)
+    result = calculate(a, b)
+    assert len(positions) == 2
+    for points in positions:
+        np.testing.assert_array_equal(points, result.xyz)
+
+
+def test_portable_paths_without_launcher_environment(tmp_path, monkeypatch):
+    import runpy
+    import shutil
+    import sys
+    from pathlib import Path
+
+    base = tmp_path / "日本語 app"
+    module = base / "python/Lib/site-packages/espar/jmol.py"
+    module.parent.mkdir(parents=True)
+    shutil.copyfile(jmol.__file__, module)
+    (base / "ESPAR.exe").touch()
+    (base / "BUILD.txt").touch()
+    (base / "runtime").mkdir()
+    for name in ("Bridge.class", "Jmol.jar"):
+        shutil.copyfile(jmol.RUNTIME / name, base / "runtime" / name)
+    java = base / "java/bin/java.exe"
+    java.parent.mkdir(parents=True)
+    java.touch()
+    monkeypatch.delenv("ESPAR_RUNTIME", raising=False)
+    monkeypatch.delenv("ESPAR_JAVA", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    portable = runpy.run_path(str(module))
+    assert portable["RUNTIME"] == base.resolve() / "runtime"
+    assert Path(portable["command"]()[0]) == java.resolve()
+    assert portable["windows_bundle"](tmp_path) is None
+
+
 def test_zoom_uses_full_preview_canvas(model, tmp_path):
     """A zoomed sphere must continue beyond the old central square on all maps."""
     import struct
