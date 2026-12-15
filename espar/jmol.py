@@ -39,7 +39,8 @@ def command(*args):
 
 def execute(folder, *args, data=b""):
     result = subprocess.run(
-        command(*args), cwd=folder, input=data, capture_output=True, timeout=180
+        command(*args), cwd=folder, input=data, capture_output=True, timeout=180,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if result.returncode:
         raise RuntimeError(

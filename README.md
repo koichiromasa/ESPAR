@@ -1,4 +1,4 @@
-# ESPAR
+# ESPAR 1.0.0
 
 **Visualizing electrostatic interactions in molecular crystals**
 
@@ -23,6 +23,10 @@ The map locates each contact region in three dimensions. Each dot on the plot re
 | Either value is zero | Zero, white | On an axis | No sign preference from the product |
 
 The product has units of (a.u.)². It is a spatial indicator of electrostatic complementarity. It does not quantify interaction energy, the percentage of stabilization due to electrostatics or the relative stability of crystals. The summary counts vertices, with zero included in *Repulsive* by convention. Vertex counts are sensitive to mesh sampling and do not measure surface area.
+
+## Download the application
+
+When v1.0.0 is released, sign in to GitHub with access to the repository and open [ESPAR Releases](https://github.com/koichiromasa/ESPAR/releases). Under **Assets** choose **ESPAR-1.0.0-macos-arm64.zip** for Apple Silicon or **ESPAR-1.0.0-windows-x64.zip** for Windows x64. The **Source code** archives are for developers. Check the ZIP against the supplied SHA-256, extract the whole archive to a local folder, then open **ESPAR.app** or **ESPAR.exe**. The **Help** menu opens both illustrated manuals. Choose **Help → Create demo…** to generate practice files locally.
 
 ## Run locally
 
@@ -67,7 +71,7 @@ Run `python -m espar --help` for other options. See the [Japanese manual](README
 
 **Software**
 
-Koichiro Omasa (大政孝一朗). *ESPAR*, version 1.1.0.dev1. [Citation metadata](CITATION.cff).
+Koichiro Omasa (大政孝一朗). *ESPAR*, version 1.0.0. [Citation metadata](CITATION.cff).
 
 **Method**
 

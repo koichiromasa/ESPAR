@@ -14,7 +14,7 @@ from .core import KEYS, LABELS, SCHEMES, UNITS, Result, csv_text, txt_text
 from .cube import calculation_label
 from .maps import documents, fields
 from .plot import FONT, plot_png
-from .render import Settings, bar_image, camera, render, with_bar
+from .render import PALETTES, Settings, bar_image, camera, render, with_bar
 
 
 def metadata(result, settings):
@@ -46,6 +46,8 @@ def metadata(result, settings):
             [jmol.command()[0], "-version"],
             capture_output=True,
             text=True,
+            errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=10,
             check=True,
         )
@@ -67,6 +69,7 @@ def metadata(result, settings):
             meta["maps"][KEYS[i]] = dict(
                 unit=UNITS[i],
                 scheme=SCHEMES[i],
+                display_colors=len(PALETTES[i]),
                 range=[-lim, lim],
                 below=int((v < -lim).sum()),
                 above=int((v > lim).sum()),
@@ -118,7 +121,7 @@ def export(result, folder, name, settings=Settings(), only=None):
         raise ValueError(
             "Molecular structure requires the original pair of CUBE files."
         )
-    name = re.sub(r"[/\\:\x00-\x1f]", "_", name).strip(". ")
+    name = re.sub(r'[/\\:*?"<>|\x00-\x1f]', "_", name).strip(". ")
     if not name or len(name.encode()) > 160:
         raise ValueError("Enter a name between 1 and 160 bytes long.")
     folder = Path(folder)

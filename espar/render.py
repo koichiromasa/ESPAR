@@ -26,7 +26,34 @@ RWB = (
     + ("#ffffff",)
     + tuple(f"#{i:02x}{i:02x}ff" for i in range(224, -1, -16))
 )
-PALETTES = (ROYGB, ROYGB, RWB)
+# Interpolate the original RGB stops only for display. The odd length keeps zero exact.
+def smooth(colors):
+    stops = np.asarray([list(bytes.fromhex(c[1:])) for c in colors])
+    pos = np.linspace(0, len(stops) - 1, 513)
+    rgb = np.stack([np.interp(pos, np.arange(len(stops)), c) for c in stops.T], axis=1)
+    return tuple("#" + bytes(row).hex() for row in np.rint(rgb).astype("uint8"))
+
+
+ESP_COLORS = smooth(ROYGB)
+PALETTES = (ESP_COLORS, ESP_COLORS, smooth(RWB))
+_DISPLAY = {
+    b'colorScheme="' + name + b'"':
+        b'colorScheme="' + "".join("[x" + c[1:] + "]" for c in colors).encode("ascii") + b'"'
+    for name, colors in ((b"roygb", ESP_COLORS), (b"rwb", PALETTES[2]))
+}
+
+
+def display_map(doc):
+    # Only the private Jmol rendering copy changes. Keep portable JVXL and values intact.
+    for key, replacement in _DISPLAY.items():
+        if key in doc:
+            return doc.replace(key, replacement, 1)
+    raise ValueError("Unknown surface color scheme.")
+
+
+def stage_render(folder, docs, result):
+    jmol.stage(folder, (display_map(doc) for doc in docs), getattr(result, "atoms", None))
+
 STRUCTURES = ("off", "stick", "ball-and-stick")
 TRANSPARENCIES = tuple(i * 12.5 for i in range(9))
 
@@ -90,7 +117,7 @@ def request(result, slot, settings):
 
 def render(result, docs, settings):
     with TemporaryDirectory() as tmp:
-        jmol.stage(tmp, docs.values(), getattr(result, "atoms", None))
+        stage_render(tmp, docs.values(), result)
         # Jmol carries molecular shading noise across frames. Start each saved
         # image in the same state as a single export, regardless of map order.
         for slot, i in enumerate(docs):
@@ -114,10 +141,10 @@ def bar_image(slot, limit, width):
     colors = PALETTES[slot]
     x0, x1 = round(0.105 * width), round(0.895 * width)
     y0, y1 = round(0.065 * width), round(0.099 * width)
-    for j, c in enumerate(colors):
-        start = x0 + round((x1 - x0) * j / len(colors))
-        end = x0 + round((x1 - x0) * (j + 1) / len(colors))
-        draw.rectangle((start, y0, end - 1, y1), fill=c)
+    # Map pixel centers to palette bins, even when the bar is narrower than the palette.
+    for x in range(x0, x1):
+        index = ((2 * (x - x0) + 1) * len(colors)) // (2 * (x1 - x0))
+        draw.line((x, y0, x, y1), fill=colors[index])
     font_path = Path(get_data_path()) / "fonts/ttf/DejaVuSans.ttf"
     title = ImageFont.truetype(str(font_path), round(width * 0.032))
     draw.text(

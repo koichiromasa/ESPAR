@@ -9,3 +9,7 @@ ESPAR の解析時に外部サービスへの接続は不要です。Mac 用配�
 * NumPy、Pandas、Matplotlib、Seaborn、Pillow、その他の Python 依存物にはそれぞれのライセンスが適用されます。配布物内の各パッケージと dist-info 以下の著作権・ライセンス表記を参照してください。
 
 再配布に先立ち、各依存物のライセンス、ソース提供条件、署名、公証を配布者の責任で確認してください。
+
+## Windows x64 試験版
+
+Windows 用 Python 3.12.16 は python-build-standalone の Windows x86_64 版です。配布物の python/LICENSE.txt と python/Lib/site-packages の各ライセンスを参照してください。Java 21 の Windows 向け Azul Zulu JRE は java に、Jmol 本体とソースは runtime にあります。Qt の共有ライブラリは python/Lib/site-packages/PySide6 にあります。使用許諾とソース入手先は上記に従います。試験ツールには pytest と依存パッケージを同梱します。

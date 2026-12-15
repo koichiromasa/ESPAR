@@ -1,4 +1,4 @@
-"""Draw the application mark as a macOS multi-resolution icon."""
+"""Draw the application mark as a multi-resolution icon."""
 
 import sys
 from io import BytesIO
@@ -31,4 +31,4 @@ p.end()
 buffer = QBuffer()
 buffer.open(QIODevice.WriteOnly)
 image.save(buffer, "PNG")
-Image.open(BytesIO(buffer.data().data())).save(sys.argv[1], format="ICNS")
+Image.open(BytesIO(buffer.data().data())).save(sys.argv[1], format="ICO" if sys.argv[1].endswith(".ico") else "ICNS")

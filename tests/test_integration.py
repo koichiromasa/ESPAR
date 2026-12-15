@@ -11,7 +11,7 @@ from espar import jvxl_codec as codec
 from espar.core import KEYS, calculate, read_numbers
 from espar.export import Settings, export
 from espar.maps import documents, read_jvxl
-from espar.render import PALETTES
+from espar.render import ROYGB, RWB, stage_render
 
 pytestmark = pytest.mark.skipif(
     not (jmol.RUNTIME / "Bridge.class").exists(), reason="Run tools/setup_jmol.py"
@@ -31,7 +31,7 @@ def model(tmp_path_factory):
 
 def test_palette(tmp_path):
     packed = jmol.execute(tmp_path, "palette")
-    for colors in [PALETTES[0], PALETTES[2]]:
+    for colors in (ROYGB, RWB):
         for c in colors:
             assert packed[:4] == bytes.fromhex("ff" + c[1:])
             packed = packed[4:]
@@ -59,14 +59,14 @@ def test_export_and_reload(model, tmp_path):
         assert plot.size == (3900, 3900)
         assert plot.info["dpi"][0] == pytest.approx(600, abs=0.01)
     assert np.array_equal(read_numbers(d / (d.name + ".txt")).product, model.product)
-    assert "ESP Internal" in get(d, "extrema.txt").read_text()
+    assert "ESP Internal" in get(d, "extrema.txt").read_text(encoding="utf-8")
     summary = export(model, tmp_path, "test", s, only="extrema")
     assert get(d, "extrema.txt").read_bytes() == get(summary, "extrema.txt").read_bytes()
     paths = [get(d, k + ".jvxl") for k in KEYS]
     pair = read_jvxl(*paths[:2])
     single = read_jvxl(paths[2])
     summary = export(single, tmp_path, "single", only="extrema")
-    text = get(summary, "extrema.txt").read_text()
+    text = get(summary, "extrema.txt").read_text(encoding="utf-8")
     assert "ESPAR\t(a.u.)²" in text and "ESP Internal" not in text
     assert "approximate" in text
     np.testing.assert_array_equal(pair.faces, model.faces)
@@ -166,7 +166,7 @@ def test_structure_switches_share_one_camera(model, tmp_path):
         (0, off),
     ]
     docs = documents(model, off.limits)
-    jmol.stage(tmp_path, docs.values(), model.atoms)
+    stage_render(tmp_path, docs.values(), model)
     payload = b"".join(request(model, index, s) for index, s in states)
     stream = BytesIO(jmol.execute(tmp_path, "render", data=payload))
     images = []
@@ -247,7 +247,7 @@ def test_gui_numeric_ignores_map_settings():
 
 def test_stick_export_matches_individual_frame(tmp_path):
     from espar.render import render
-    from tools.example import CENTER, SURROUNDINGS, write_grid
+    from espar.demo import CENTER, SURROUNDINGS, write_grid
 
     center, outer = tmp_path / "center.cube", tmp_path / "outer.cube"
     write_grid(center, CENTER)
@@ -258,3 +258,36 @@ def test_stick_export_matches_individual_frame(tmp_path):
     batch = dict(render(result, docs, s))
     single = dict(render(result, {1: docs[1]}, s))
     assert batch[1].tobytes() == single[1].tobytes()
+
+
+def test_help_and_synthetic_demo(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from espar import gui
+
+    app = gui.QApplication.instance() or gui.QApplication([])
+    win = gui.Window()
+    opened = []
+    monkeypatch.setattr(jmol, "RUNTIME", tmp_path / "runtime")
+    monkeypatch.setattr(gui.QDesktopServices, "openUrl", lambda u: opened.append(u) or True)
+    folder = tmp_path / "docs" / "manual"
+    folder.mkdir(parents=True)
+    try:
+        for action, lang in zip(win.help_menu.actions(), ("JA", "EN")):
+            pdf = folder / f"ESPAR_User_Manual_{lang}.pdf"
+            pdf.touch()
+            action.trigger()
+            assert Path(opened[-1].toLocalFile()) == pdf
+        monkeypatch.setattr(gui.QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+        monkeypatch.setattr(win, "compute", lambda: None)
+        win.demo_action.trigger()
+        first = [Path(box.text()) for box in win.inputs]
+        assert all(path.is_file() for path in first)
+        assert first[0].parent == first[1].parent == Path(win.output.text())
+        win.demo_action.trigger()
+        assert Path(win.output.text()) != first[0].parent
+        assert all(path.is_file() for path in first)
+    finally:
+        win.close()
+        app.processEvents()

@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
 JAVA = "zulu21.54.201-ca-jre21.0.13.1-macosx_aarch64"
 SHA = "2fe02aa720d3b3e4ed5f87f013a5ebd9e5a26159380192d01d7a908591e0b04d"
 PY = "cpython-3.12.16-macos-aarch64-none"
@@ -78,7 +78,7 @@ PROJECT_FILES = (
     "THIRD_PARTY.md",
     "CITATION.cff",
 )
-DOC_FILES = ("LOCAL_MAC_JA.md", "VALIDATION_JA.md")
+DOC_FILES = ("LOCAL_MAC_JA.md", "VALIDATION_JA.md", "WINDOWS_JA.md")
 
 
 def copy_project_files(destination):
@@ -88,6 +88,11 @@ def copy_project_files(destination):
     shutil.copy2(ROOT / "tools/example.py", destination / "tools/example.py")
     docs = destination / "docs"
     docs.mkdir()
+    manuals = docs / "manual"
+    manuals.mkdir()
+    for lang in ("JA", "EN"):
+        source = ROOT / "output/pdf" / f"ESPAR_User_Manual_{lang}.pdf"
+        shutil.copy2(source, manuals / source.name)
     for name in DOC_FILES:
         shutil.copy2(ROOT / "docs" / name, docs / name)
 
@@ -109,7 +114,7 @@ def bundle(cache, dest):
         CFBundleIconFile="ESPAR.icns",
         CFBundleDisplayName="ESPAR",
         CFBundleShortVersionString=VERSION.split(".dev")[0],
-        CFBundleVersion="2",
+        CFBundleVersion="3",
         LSMinimumSystemVersion="14.0",
         NSHighResolutionCapable=True,
         CFBundleDevelopmentRegion="en",

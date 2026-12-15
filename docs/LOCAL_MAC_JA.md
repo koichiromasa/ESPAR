@@ -21,6 +21,8 @@ python -m espar
 GUI を閉じてから、同じターミナルでビルドします。出力先がすでにあれば新しい名前を指定します。
 
 ```sh
+python -m pip install reportlab==4.4.9
+python -m tools.build_manuals
 python tools/build_macos.py --out dist/mac-local
 codesign --verify --verbose=2 dist/mac-local/ESPAR.app
 open dist/mac-local/ESPAR.app
@@ -40,3 +42,9 @@ python -m espar results/demo/center.cube results/demo/surroundings.cube \
 ```
 
 GUI では「CUBE pair」の上段に center.cube、下段に surroundings.cube を指定します。実験データや計算結果の例は Git に収録しません。JDK をプロジェクト内に展開した場合は、その JDK の Contents/Home/bin を PATH の先頭に追加してからセットアップと実行を行います。
+
+## 日英ガイドの作成
+
+`python -m tools.build_manuals` は合成点電荷モデルのみを使って日英各4ページの PDF を output/pdf に生成します。日本語は MS ゴシック（msgothic.ttc 内の MS Gothic）、欧文は Arial と Arial Bold を使います。Mac にインストールしたフォントの場所が異なる場合は ESPAR_FONT_JP、ESPAR_FONT_SANS、ESPAR_FONT_BOLD で各ファイルのパスを指定します。生成後に全ページの文字と図を確認してください。フォントファイル自体や研究用の図は配布物に入れません。
+
+`python -m tools.check_desktop build/desktop-check` で新規の合成例を作り、表示と保存を実際の画面で確認できます。Mac と Windows の比較では、OS・画面倍率・Qt のバージョンに加え、実際の書体、論理ピクセル単位の文字サイズとウィンドウ寸法を記録します。

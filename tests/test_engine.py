@@ -4,7 +4,7 @@ import pytest
 from espar.core import Result, csv_text, numeric_list, read_numbers, txt_text
 from espar.cube import BOHR, Cube
 from espar.jvxl_codec import compress, decode, decompress, encode
-from espar.render import PALETTES, Settings, bar_image
+from espar.render import PALETTES, ROYGB, Settings, bar_image
 
 
 def analytic(path, bohr, origin, steps, n=15, sign=1):
@@ -54,7 +54,7 @@ def test_interpolate(tmp_path):
 )
 def test_invalid_cube(tmp_path, before, after):
     p = analytic(tmp_path / "bad.cube", False, np.zeros(3), np.eye(3))
-    text = p.read_text()
+    text = p.read_text(encoding="utf-8")
     assert before in text
     p.write_text(text.replace(before, after, 1))
     with pytest.raises(ValueError):
@@ -70,9 +70,9 @@ def test_values(tmp_path):
     )
     for suffix, formatter in [("txt", txt_text), ("csv", csv_text)]:
         p = tmp_path / ("check." + suffix)
-        p.write_text(formatter(r))
+        p.write_text(formatter(r), encoding="utf-8")
         np.testing.assert_array_equal(read_numbers(p).columns, r.columns)
-        p.write_text(formatter(r).replace("-1e-05", "0.31"))
+        p.write_text(formatter(r).replace("-1e-05", "0.31"), encoding="utf-8")
         with pytest.raises(ValueError):
             read_numbers(p)
 
@@ -121,7 +121,17 @@ def test_scale():
                 bytes(rgb).hex()
                 == colors[min(len(colors) - 1, len(colors) * i // 4)][1:]
             )
-    assert PALETTES[2][15] == "#ffffff"
+    assert PALETTES[2][256] == "#ffffff"
+    assert PALETTES[0][256] == ROYGB[len(ROYGB) // 2]
+    for colors in PALETTES:
+        assert len(colors) == 513
+        assert (colors[0], colors[-1]) == ("#ff0000", "#0000ff")
+        rgb = np.array([list(bytes.fromhex(c[1:])) for c in colors])
+        assert np.max(np.abs(np.diff(rgb, axis=0))) <= 3
+    for width in (256, 449, 1200, 3000):
+        bar = np.array(bar_image(0, .02, width))
+        line = bar[round(.08*width), round(.105*width):round(.895*width)]
+        assert np.abs(np.diff(line.astype(int), axis=0)).max() <= 8
 
 
 def test_trailing_cube_data(tmp_path):
@@ -137,7 +147,7 @@ def test_cube_reports_header_not_filename(tmp_path):
 
     path = analytic(tmp_path / "HF_central.cube", False, np.zeros(3), np.eye(3))
     assert Cube.read(path).info["calculation"]["method"] is None
-    text = path.read_text().replace("synthetic", "synthetic pbe0/6-31+g(d,p) potential=scf")
+    text = path.read_text(encoding="utf-8").replace("synthetic", "synthetic pbe0/6-31+g(d,p) potential=scf")
     path.write_text(text)
     level = Cube.read(path).info["calculation"]
     assert level == dict(method="PBE0", basis="6-31+G(d,p)", potential="SCF")
@@ -157,18 +167,26 @@ def test_replot_and_export_extrema_without_java(tmp_path, monkeypatch):
 
     monkeypatch.setattr(jmol, "command", lambda: pytest.fail("unexpected Java call"))
     p = tmp_path / "values.csv"
-    p.write_text("\ufeffi-ESP, e-ESP, φintφex\n-0.25,0.4,-0.1\n0.5,0.25,0.125\n")
+    p.write_text("\ufeffi-ESP, e-ESP, φintφex\n-0.25,0.4,-0.1\n0.5,0.25,0.125\n", encoding="utf-8")
     result = read_numbers(p)
     cfg = Settings(plot=PlotSettings(xtick=0.05, ytick=0.1, size=512))
     folder = export(result, tmp_path, "table", cfg)
-    summary = next(folder.glob("*_extrema.txt")).read_text()
+    summary = next(folder.glob("*_extrema.txt")).read_text(encoding="utf-8")
     assert "ESP Internal\ta.u.\t-0.25\t0.5" in summary
     assert "ESP External\ta.u.\t0.25\t0.4" in summary
     assert "ESPAR\t(a.u.)²\t-0.1\t0.125" in summary
-    info = json.loads(next(folder.glob("*.json")).read_text())
+    info = json.loads(next(folder.glob("*.json")).read_text(encoding="utf-8"))
     assert info["statistics"]["outside"] == 2
     assert info["settings"]["plot"]["xtick"] == 0.05
     assert info["settings"]["plot"]["ytick"] == 0.1
     assert next(folder.glob("*_ESPAR_plot.png")).stat().st_size > 0
     p.write_text("ESPint,ESPext\n-0.25,0.4\n0.5,0.25\n")
     np.testing.assert_array_equal(read_numbers(p).columns, result.columns)
+
+
+def test_portable_output_name(tmp_path):
+    from espar.export import export
+
+    folder = export(Result([.01], [-.02]), tmp_path, '試験 ?*<>"|', only="extrema")
+    assert folder.name.endswith("試験 ______")
+    assert next(folder.glob("*_extrema.txt")).is_file()

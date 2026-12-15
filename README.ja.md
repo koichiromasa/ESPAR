@@ -1,4 +1,4 @@
-# ESPAR 1.1.0.dev1
+# ESPAR 1.0.0
 
 [English](README.md) · **開発者　Koichiro Omasa（大政孝一朗）** · [MIT License](LICENSE)
 
@@ -20,11 +20,17 @@ Koibuchi らが提案した **electrostatic potential-based attraction and repul
 
 ## 引用とライセンス
 
-**ソフトウェア**　Koichiro Omasa（大政孝一朗）. *ESPAR*, version 1.1.0.dev1. [引用情報](CITATION.cff)
+**ソフトウェア**　Koichiro Omasa（大政孝一朗）. *ESPAR*, version 1.0.0. [引用情報](CITATION.cff)
 
 **手法の原著**　Ryo Koibuchi, Isao Yoshikawa, Yasuhiro Shigemitsu, and Hirohiko Houjou. [Comprehensive Computational Analysis of the Polymorph-Dependent Chromism of N-Salicylideneaniline Using a Cluster Model of Molecular Crystals](https://doi.org/10.1021/acs.cgd.3c00940). *Crystal Growth & Design* **2024**, *24* (1), 238–251. §3.3 と図 9・10 を参照してください。
 
 本ソフトウェア独自のコードと文書には [MIT ライセンス](LICENSE) を適用します。Jmol、Qt、PySide6 などは [各ライセンス](THIRD_PARTY.md) に従います。
+
+## GitHub Releases からダウンロードする
+
+1. 非公開の場合は閲覧権限のあるアカウントでサインインして、[ESPAR Releases](https://github.com/koichiromasa/ESPAR/releases) を開きます。
+2. v1.0.0 の配布開始後、**Assets** から Apple Silicon Mac は **ESPAR-1.0.0-macos-arm64.zip**、Windows x64 は **ESPAR-1.0.0-windows-x64.zip** を選びます。**Source code** は開発用です。
+3. 掲載された SHA-256 と照合し、ローカルにすべて展開します。Mac は **ESPAR.app**、Windows は **ESPAR.exe** を開きます。**Help** から日本語版・英語版の PDF が開けます。**Help → Create demo…** で合成例を作成できます。
 
 ## Mac で起動する
 

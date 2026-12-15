@@ -2,9 +2,11 @@
 
 ESPAR の開発は Apple Silicon Mac で行います。著者は Koichiro Omasa（大政孝一朗）、独自コードと文書のライセンスは MIT です。
 
-1.1.0.dev1 は 1.0.0 を基にした開発版です。CUBE ヘッダーの計算レベル表示、全頂点の極値 TXT、相関図からの CSV / TXT 読み込み、外向き目盛りの個別設定を追加しました。既存版のビルドは残し、別の出力先を指定します。
+ESPAR 1.0.0 の配布候補です。旧版と同じ番号なので、完全な Git コミット ID と ZIP の SHA-256 で区別します。CUBE ヘッダーの計算レベル表示、全頂点の極値 TXT、相関図からの CSV / TXT 読み込み、外向き目盛りの個別設定を追加しました。既存版のビルドは残し、別の出力先を指定します。
 
 [日本語マニュアル](README.ja.md) · [環境構築とビルド](docs/LOCAL_MAC_JA.md) · [検証手順](docs/VALIDATION_JA.md) · [引用](CITATION.cff)
+
+[Windows 実機試験](docs/WINDOWS_JA.md) では、Mac のソース試験・Mac 配布物・Windows ZIP の静的検査・Dell 実機を別々に判定します。Dell での確認と公開判断が済むまでは正式タグも Release も作成しません。
 
 ## 作業の流れ
 

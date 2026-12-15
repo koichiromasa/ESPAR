@@ -5,12 +5,12 @@ import sys
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 
 from PIL import Image
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QProcess, QSize, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtCore import QProcess, QSize, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -39,7 +39,7 @@ from .core import KEYS, LABELS, UNITS, PlotSettings, Result, calculate, read_num
 from .cube import calculation_info, calculation_label
 from .export import Settings, choices, export, plot_png
 from .maps import SingleMap, documents, fields, read_jvxl
-from .render import STRUCTURES, TRANSPARENCIES, bar_image, request
+from .render import STRUCTURES, TRANSPARENCIES, bar_image, request, stage_render
 
 
 class Task(QThread):
@@ -146,7 +146,7 @@ class Preview(QWidget):
         self.log = ""
         docs = documents(result, settings.limits)
         self.slots = list(docs)
-        jmol.stage(self.tmp.name, docs.values(), getattr(result, "atoms", None))
+        stage_render(self.tmp.name, docs.values(), result)
         args = jmol.command("render")
         p = self.process = QProcess(self)
         p.setWorkingDirectory(self.tmp.name)
@@ -229,7 +229,15 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"ESPAR   {__version__}")
-        self.resize(1150, 850)
+        self.help_menu = self.menuBar().addMenu("Help")
+        for lang, title in (("JA", "日本語マニュアル"), ("EN", "User Manual (English)")):
+            self.help_menu.addAction(title).triggered.connect(
+                lambda checked=False, key=lang: self.open_manual(key)
+            )
+        self.demo_action = self.help_menu.addAction("Create demo…")
+        self.demo_action.triggered.connect(self.create_demo)
+        bounds = self.screen().availableGeometry()
+        self.resize(min(1150, bounds.width() - 32), min(850, bounds.height() - 66))
         self.result = None
         self.task = None
         self.angles = (0.0, 0.0, 0.0)
@@ -480,6 +488,43 @@ class Window(QMainWindow):
         self.index = 0
         self.invalidate()
 
+    def open_manual(self, lang):
+        name = f"ESPAR_User_Manual_{lang}.pdf"
+        path = jmol.RUNTIME.parent / "docs" / "manual" / name
+        if not path.is_file():
+            path = jmol.ROOT / "output" / "pdf" / name
+        if not path.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            QMessageBox.warning(
+                self, "ESPAR", f"Could not open {name}. Check the PDF viewer and "
+                "the docs/manual folder. For a source checkout, see README.md."
+            )
+
+    def create_demo(self):
+        from .demo import CENTER, SURROUNDINGS, write_grid
+
+        if self.task is not None:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Create synthetic example in")
+        if not folder:
+            return
+        try:
+            dest = Path(mkdtemp(prefix="ESPAR-demo-", dir=folder))
+            files = [dest / "center.cube", dest / "surroundings.cube"]
+            write_grid(files[0], CENTER)
+            write_grid(files[1], SURROUNDINGS)
+        except OSError as exc:
+            self.problem(str(exc))
+            return
+        self.mode.setCurrentIndex(0)
+        for box, path in zip(self.inputs, files):
+            box.setText(str(path))
+        self.name.setText("synthetic")
+        for box, value in zip(self.limits, (.10, .10, .015)):
+            box.setText(str(value))
+        self.output.setText(str(dest))
+        self.reset_plot()
+        self.compute()
+
     def mode_changed(self, mode):
         self.invalidate()
         single = mode in (1, 3)
@@ -602,6 +647,7 @@ class Window(QMainWindow):
         self.statusBar().showMessage(message)
         self.progress.show()
         self.panel.setEnabled(False)
+        self.demo_action.setEnabled(False)
         self.previous_focus = self.plot_controls.focusWidget()
         self.plot_controls.setEnabled(False)
         self.all.setEnabled(False)
@@ -612,6 +658,7 @@ class Window(QMainWindow):
         self.task.start()
 
     def finished(self):
+        self.demo_action.setEnabled(True)
         self.panel.setEnabled(True)
         self.plot_controls.setEnabled(True)
         if self.previous_focus and self.plot_controls.isVisible():
@@ -928,13 +975,21 @@ class Window(QMainWindow):
         event.accept()
 
 
-def launch():
-    app = QApplication(sys.argv[:1])
+def configure(app):
     app.setApplicationName("ESPAR")
     # The stylesheet uses light backgrounds, including for spin-box arrows.
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyle("Fusion")
+    face = QFont()
+    face.setFamilies(["Arial", "Yu Gothic UI" if sys.platform == "win32" else "Hiragino Sans"])
+    face.setPixelSize(13)
+    app.setFont(face)
     app.setStyleSheet((Path(__file__).parent / "style.qss").read_text(encoding="utf-8"))
+
+
+def launch():
+    app = QApplication(sys.argv[:1])
+    configure(app)
     main = Window()
     main.show()
     return app.exec()
