@@ -69,6 +69,7 @@ def scaled_preview(source, bounds, ratio):
 class Canvas(QWidget):
     turn = Signal(float, float, bool)
     magnify = Signal(int)
+    resized = Signal()
 
     def __init__(self, message):
         super().__init__()
@@ -83,6 +84,10 @@ class Canvas(QWidget):
     def show_image(self, pixmap):
         self.image = pixmap
         self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.resized.emit()
 
     def paintEvent(self, event):
         p = QPainter(self)
@@ -174,10 +179,14 @@ class Preview(QWidget):
             self.failed.emit(self.log or self.process.errorString())
             self.stop()
 
-    def send(self, result, index, settings):
+    def send(self, result, index, settings, bounds):
         if self.process:
+            # Match the whole canvas. Bound the pixel count during live rotations.
+            w, h = bounds.width(), bounds.height()
+            scale = min(720 / min(w, h), 1920 / max(w, h))
+            viewport = (max(64, round(w * scale)), max(64, round(h * scale)))
             self.pending = request(
-                result, self.slots.index(index), replace(settings, size=720)
+                result, self.slots.index(index), settings, viewport=viewport
             )
             self.flush()
 
@@ -402,6 +411,7 @@ class Window(QMainWindow):
         self.canvas.setCursor(Qt.OpenHandCursor)
         self.canvas.setToolTip("Shift + horizontal drag to rotate in the image plane")
         self.canvas.turn.connect(self.turn)
+        self.canvas.resized.connect(self.request_frame)
         self.canvas.magnify.connect(
             lambda step: self.zoom.setValue(self.zoom.value() + step)
         )
@@ -950,6 +960,7 @@ class Window(QMainWindow):
                 self.result,
                 self.index,
                 Settings(self.loaded_limits, self.angles, self.zoom.value(), **overlay),
+                self.canvas.size(),
             )
 
     def save(self, individual):

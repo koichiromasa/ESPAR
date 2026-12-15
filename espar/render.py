@@ -6,11 +6,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from matplotlib import get_data_path
+from matplotlib import font_manager
 from PIL import Image, ImageDraw, ImageFont
 
 from . import jmol
 from .core import LABELS, UNITS, PlotSettings
+
+# Use the system's Arial, with Matplotlib's bundled fallback if unavailable.
+BAR_FONT = font_manager.findfont("Arial")
 
 # Discrete colors from the shipped Jmol engine. The integration test checks every entry.
 ROYGB = tuple(
@@ -95,7 +98,7 @@ def camera(result):
     return center.tolist(), radius
 
 
-def request(result, slot, settings):
+def request(result, slot, settings, *, viewport=None):
     center, radius = camera(result)
     style = STRUCTURES.index(settings.structure)
     if style and not getattr(result, "atoms", None):
@@ -104,7 +107,7 @@ def request(result, slot, settings):
         )
     args = [
         slot,
-        settings.size,
+        settings.size if viewport is None else viewport[0],
         *center,
         radius,
         *settings.angles,
@@ -112,6 +115,8 @@ def request(result, slot, settings):
         style,
         TRANSPARENCIES.index(settings.transparency) if style else 0,
     ]
+    if viewport is not None:
+        args.append(viewport[1])
     return (" ".join(map(str, args)) + "\n").encode("ascii")
 
 
@@ -145,8 +150,7 @@ def bar_image(slot, limit, width):
     for x in range(x0, x1):
         index = ((2 * (x - x0) + 1) * len(colors)) // (2 * (x1 - x0))
         draw.line((x, y0, x, y1), fill=colors[index])
-    font_path = Path(get_data_path()) / "fonts/ttf/DejaVuSans.ttf"
-    title = ImageFont.truetype(str(font_path), round(width * 0.032))
+    title = ImageFont.truetype(BAR_FONT, round(width * 0.032))
     draw.text(
         (width // 2, round(width * 0.029)),
         f"{LABELS[slot]}  ({UNITS[slot]})" if slot != 2 else "ESPAR  (a.u.)²",
@@ -160,7 +164,7 @@ def bar_image(slot, limit, width):
     ]
     sz = round(0.026 * width)
     while sz > 5:
-        font = ImageFont.truetype(str(font_path), sz)
+        font = ImageFont.truetype(BAR_FONT, sz)
         if max(font.getlength(s) for s in labels) < width * 0.19:
             break
         sz -= 1

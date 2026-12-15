@@ -40,6 +40,34 @@ def test_palette(tmp_path):
     assert not packed
 
 
+def test_zoom_uses_full_preview_canvas(model, tmp_path):
+    """A zoomed sphere must continue beyond the old central square on all maps."""
+    import struct
+    from io import BytesIO
+
+    from espar.render import request
+
+    settings = Settings(size=320, zoom=165)
+    stage_render(tmp_path, documents(model, settings.limits).values(), model)
+    shapes = [(640, 320), (320, 640), (320, 320)]
+    packets = b"".join(
+        request(model, i, settings, viewport=shape if shape[0] != shape[1] else None)
+        for i in range(3) for shape in shapes
+    )
+    stream = BytesIO(jmol.execute(tmp_path, "render", data=packets))
+    for _ in range(3):
+        for w, h in shapes:
+            length, = struct.unpack(">I", stream.read(4))
+            image = Image.open(BytesIO(stream.read(length))).convert("RGB")
+            assert image.size == (w, h)
+            y, x = np.nonzero(np.any(np.asarray(image) < 250, axis=2))
+            for axis, extent in ((x, w), (y, h)):
+                if extent == 640:
+                    assert 0 < axis.min() < 160 and 479 < axis.max() < 639
+                else:
+                    assert (axis.min(), axis.max()) == (0, 319)
+
+
 def test_export_and_reload(model, tmp_path):
     s = Settings(angles=(15.0, 7.0, 2.0), size=512, scales=True)
     d = export(model, tmp_path, "test", s)

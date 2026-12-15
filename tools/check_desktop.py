@@ -9,7 +9,7 @@ from tempfile import mkdtemp
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFont
 from PySide6.QtCore import Qt, qVersion
 from PySide6.QtGui import QFontInfo
 from PySide6.QtTest import QTest
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QStyle, QStyleOptionSpinBox
 
 from espar import __version__, gui, jmol
 from espar.core import read_numbers
+from espar.render import BAR_FONT
 
 
 def main():
@@ -60,6 +61,9 @@ def main():
     def frame():
         wait(lambda: window.preview.process and not window.preview.busy
              and not window.canvas.image.isNull())
+        canvas = window.canvas
+        w, h = canvas.image.size().toTuple()
+        assert abs(w * canvas.height() - h * canvas.width()) <= max(canvas.width(), canvas.height())
         return window.canvas.image.cacheKey()
 
     def save(key=None):
@@ -78,8 +82,9 @@ def main():
         return dest
 
     face = QFontInfo(window.create.font())
+    bar_font = ImageFont.truetype(BAR_FONT, 24).getname()[0]
     print(json.dumps(dict(version=__version__, system=platform.system(), qt=qVersion(),
-                          backend=app.platformName(), font=face.family(), px=face.pixelSize(),
+                          backend=app.platformName(), font=face.family(), bar_font=bar_font, px=face.pixelSize(),
                           scale=window.devicePixelRatioF(), width=window.width(),
                           height=window.height(), minimum=window.minimumSizeHint().toTuple(),
                           button=window.create.size().toTuple(),
@@ -87,7 +92,7 @@ def main():
     if sys.platform == "win32":
         assert app.platformName() == "windows"
     if sys.platform in ("win32", "darwin"):
-        assert face.family() == "Arial"
+        assert face.family() == bar_font == "Arial"
     assert face.pixelSize() == 13
     capture("start")
     check_size_buttons(window.map_size)
@@ -106,6 +111,13 @@ def main():
                 button.click()
                 frame()
                 capture(f"map{i}")
+            original = window.size()
+            window.resize(1000, 660)
+            window.zoom.setValue(165)
+            frame()
+            capture("wide")
+            window.resize(original)
+            frame()
             window.turn(10, 15)
             window.zoom.setValue(107)
             window.structure.setCurrentIndex(2)

@@ -42,8 +42,11 @@ public final class Bridge {
         for (String line; (line=input.readLine())!=null;) {
             String[] part = line.split(" ");
             int slot = Integer.parseInt(part[0]);
-            int size = Integer.parseInt(part[1]);
-            if (slot < 0 || slot > 2 || size < 64 || size > 8192) throw new IOException("Invalid frame");
+            int width = Integer.parseInt(part[1]);
+            // Square exports omit the optional preview height.
+            int height = part.length == 13 ? Integer.parseInt(part[12]) : width;
+            if (slot < 0 || slot > 2 || width < 64 || width > 8192 || height < 64 || height > 8192)
+                throw new IOException("Invalid frame");
             int nextStyle = Integer.parseInt(part[10]);
             int level = Integer.parseInt(part[11]);
             if (nextStyle < 0 || nextStyle > 2 || level < 0 || level > 8)
@@ -69,14 +72,16 @@ public final class Bridge {
                 else run("color isosurface translucent " + (level / 8.0));
                 transparency = level;
             }
-            viewer.setScreenDimension(size, size);
+            viewer.setScreenDimension(width, height);
+            // Use the short side to preserve the zoom and reveal the extra space.
+            if (width != height) run("set zoomLarge false");
             StringBuilder s = new StringBuilder("reset; center {");
             for (int j=2; j<=4; j++) s.append(Double.parseDouble(part[j])).append(" ");
             s.append("}; set rotationRadius ").append(Double.parseDouble(part[5]));
             for (int j=6; j<=8; j++) s.append("; rotate ").append("xyz".charAt(j-6)).append(" ").append(Double.parseDouble(part[j]));
             s.append("; zoom ").append(Double.parseDouble(part[9]));
             run(s.toString());
-            byte[] png = (byte[])viewer.getImageAs("PNG", -1, size, size, null, null);
+            byte[] png = (byte[])viewer.getImageAs("PNG", -1, width, height, null, null);
             out.writeInt(png.length);
             out.write(png);
             out.flush();
