@@ -2,6 +2,7 @@
 
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -33,7 +34,7 @@ assert len(r.xyz) == len(r.internal) == len(r.external)
 print(r.stats()["extrema"]["ESPAR"])"""
 
 
-def edition(lang, images, stats):
+def edition(lang, images, overlays, stats):
     ja = lang == "JA"
 
     def tr(jp, en):
@@ -139,23 +140,16 @@ def edition(lang, images, stats):
         for (x1, y1), (x2, y2) in zip(points, points[1:]):
             c.line(x1, HEIGHT-y1, x2, HEIGHT-y2)
 
-    def neighbor(x, y, index, half):
-        c.setStrokeColor(HexColor(TEAL))
-        c.setFillColor(HexColor("#CEEFDD"))
-        c.setLineWidth(1.1)
-        c.rect(x-half, HEIGHT-y-half, 2*half, 2*half, fill=1)
-        molecule(x, y-2, SURROUNDINGS[3*index:3*index+3], half*.39, TEAL)
-
     def cluster():
-        for i, (x, y) in enumerate(((69, 206), (108, 128), (186, 201))):
-            neighbor(x, y, i, 19)
-        c.setLineWidth(1.5)
-        c.setStrokeColor(HexColor(BLUE))
-        c.setFillColor(HexColor("#A7D2F8"))
-        c.circle(123, HEIGHT-173, 22, fill=1)
-        molecule(123, 170, CENTER, 8.8, BLUE)
-        leader([(145, 173), (171, 134), (230, 134)], BLUE)
-        leader([(205, 201), (220, 187), (230, 187)], TEAL)
+        # Project all four molecules at the same scale, without enclosing shapes.
+        cx, cy, scale = 124, 173, 10
+        for start in range(0, len(SURROUNDINGS), 3):
+            sites = SURROUNDINGS[start:start+3]
+            _, _, x, y, _ = sites[0]
+            molecule(cx+x*scale, cy-y*scale, sites, scale, TEAL)
+        molecule(cx, cy, CENTER, scale, BLUE)
+        leader([(135, 169), (170, 134), (230, 134)], BLUE)
+        leader([(196, 202), (216, 187), (230, 187)], TEAL)
         for y, color, jp, en, desc_jp, desc_en in (
             (138, BLUE, "中心分子", "Central molecule",
              "注目する1分子だけがつくる静電ポテンシャル（ESP）を i-ESP と呼びます。",
@@ -213,14 +207,14 @@ def edition(lang, images, stats):
                  10.1, 367, "Sans", MUTED)
         rule(cy, 276, X+W-276)
 
-    page(1, "Quick start", "クラスターの中の1分子に注目する", "One molecule in a cluster")
+    page(1, "Quick start", "結晶・クラスター中の1分子に注目する", "Focus on one molecule in a crystal or cluster")
     cluster()
     rule(239)
     for i, (key, label) in enumerate(zip(("ESPint", "ESPext", "ESPAR"),
                                        ("i-ESP", "e-ESP", "ESPAR"))):
         x = X + (i+.5)*W/3
         text(258, label, 13, x, "Bold", INK, "center")
-        c.drawImage(str(images / f"{images.name}_{key}.png"), x-58, HEIGHT-375,
+        c.drawImage(str(overlays / f"{overlays.name}_{key}.png"), x-58, HEIGHT-375,
                     116, 116, preserveAspectRatio=True)
         palette = PALETTES[i]
         step = 128/len(palette)
@@ -230,7 +224,7 @@ def edition(lang, images, stats):
         text(393, "−"+limit, 8.6, x-64)
         text(393, "0  "+("(a.u.)²" if i==2 else "a.u."), 8.6, x, align="center")
         text(393, "+"+limit, 8.6, x+64, align="right")
-    caption(404, 1, "A four-molecule point-charge model. The maps show i-ESP, e-ESP and their product on the same surface. Red is negative and blue is positive. Zero is green for ESP and white for ESPAR.")
+    caption(404, 1, "Four-molecule point-charge model. The central molecule is visible through each surface at 50% transparency. Red is negative and blue is positive. Zero is green for ESP and white for ESPAR.")
     section(451, "GitHub Releases からダウンロード", "Download from GitHub Releases")
     text(471, RELEASES, 10.8, face="Bold", color=TEAL)
     c.linkURL(RELEASES, (X, HEIGHT-475, X+270, HEIGHT-458), relative=0)
@@ -241,8 +235,8 @@ def edition(lang, images, stats):
         "Open ESPAR.app on Mac or ESPAR.exe on Windows. In the first Browse field, choose the ESP of the central molecule alone.", 40)
     row(611, "2   Surroundings", "下段は中心を除いた周囲の電位です。座標系、電位の基準と単位（a.u.）は共通にします。Gaussian の .out は不要です。",
         "Select the ESP of the surroundings without the center. Match the frame, potential reference and units (a.u.). No .out is required.", 40)
-    row(651, "3   Generate", "右下の％は工程ごとの進捗です。3D maps でドラッグして回転、ホイールで拡大縮小します。Stick で骨格を重ねます。",
-        "The percentage at bottom right tracks completed steps. In 3D maps, drag to rotate, scroll to zoom and choose Stick to show bonds.", 40)
+    row(651, "3   Generate", "右下の％は工程ごとの進捗です。3D maps でドラッグして回転、ホイールで拡大縮小します。図 1 は Ball and stick、透過率 50% です。",
+        "The percentage tracks completed steps. In 3D maps, drag to rotate and scroll to zoom. Fig. 1 uses Ball and stick at 50% transparency.", 40)
     row(691, "4   Save all", "Folder で保存先を選びます。単独の図には Save を使います。既存 CSV は 3 ページ、保存形式は 4 ページを参照してください。",
         "Choose a Folder. Use Save for one figure. See page 3 for CSV input and page 4 for output formats.", 40)
     box(737, 42)
@@ -349,8 +343,10 @@ def build():
         settings = Settings(limits=(.10,.10,.015), angles=(12,-5,0), size=800, bar=False,
                             plot=PlotSettings((-.1,.1),(-.2,.2),1500,.05,.1))
         images = export(r, demo, "model", settings)
+        overlays = export(r, demo, "structure",
+                          replace(settings, structure="ball-and-stick", transparency=50))
         for lang in ("JA", "EN"):
-            edition(lang, images, r.stats(settings.plot))
+            edition(lang, images, overlays, r.stats(settings.plot))
 
 
 if __name__ == "__main__":
