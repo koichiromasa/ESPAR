@@ -10,8 +10,10 @@ from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import qVersion
+from PySide6.QtCore import Qt, qVersion
 from PySide6.QtGui import QFontInfo
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyle, QStyleOptionSpinBox
 
 from espar import __version__, gui, jmol
 from espar.core import read_numbers
@@ -44,6 +46,17 @@ def main():
         app.processEvents()
         assert window.grab().save(str(out / f"{key}.png"))
 
+    def check_size_buttons(box):
+        opt = QStyleOptionSpinBox()
+        box.initStyleOption(opt)
+        initial = box.value()
+        for control, value in ((QStyle.SC_SpinBoxUp, initial + 1),
+                               (QStyle.SC_SpinBoxDown, initial)):
+            rect = box.style().subControlRect(QStyle.CC_SpinBox, opt, control, box)
+            assert rect.width() >= 16 and rect.height() >= 10, rect
+            QTest.mouseClick(box, Qt.LeftButton, pos=rect.center())
+            assert box.value() == value
+
     def frame():
         wait(lambda: window.preview.process and not window.preview.busy
              and not window.canvas.image.isNull())
@@ -73,8 +86,11 @@ def main():
                           java=Path(jmol.command()[0]).name), ensure_ascii=False), flush=True)
     if sys.platform == "win32":
         assert app.platformName() == "windows"
+    if sys.platform in ("win32", "darwin"):
+        assert face.family() == "Arial"
     assert face.pixelSize() == 13
     capture("start")
+    check_size_buttons(window.map_size)
     parent = out / "日本語 demo"
     parent.mkdir()
     with patch.object(gui.QMessageBox, "warning", lambda w, title, text: errors.append(text)):
@@ -97,6 +113,8 @@ def main():
             frame()
             capture("overlay")
             window.tabs.setCurrentIndex(1)
+            app.processEvents()
+            check_size_buttons(window.plot_size)
             for edit, v in zip(window.bounds, ("-0.1","0.1","-0.2","0.2")):
                 edit.setText(v)
             for step, v in zip(window.tick_steps, ("0.05","0.1")):

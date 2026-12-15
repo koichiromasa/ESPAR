@@ -291,3 +291,19 @@ def test_help_and_synthetic_demo(tmp_path, monkeypatch):
     finally:
         win.close()
         app.processEvents()
+
+
+def test_scaled_preview_keeps_logical_size():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from espar.gui import QApplication, QPixmap, QSize, scaled_preview
+
+    app = QApplication.instance() or QApplication([])
+    source = QPixmap(900, 600)
+    source.fill()
+    for ratio in (1.0, 1.25, 1.5, 2.0):
+        pix = scaled_preview(source, QSize(300, 400), ratio)
+        assert pix.devicePixelRatio() == ratio
+        assert pix.deviceIndependentSize().toSize() == QSize(300, 200)
+        assert pix.width() == round(300 * ratio)
+    assert source.width() == 900
+    app.processEvents()

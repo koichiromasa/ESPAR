@@ -59,6 +59,13 @@ class Task(QThread):
             self.done.emit(value)
 
 
+def scaled_preview(source, bounds, ratio):
+    """Resample once at the physical pixel size, keeping Qt layout units unchanged."""
+    pix = source.scaled(bounds * ratio, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    pix.setDevicePixelRatio(ratio)
+    return pix
+
+
 class Canvas(QWidget):
     turn = Signal(float, float, bool)
     magnify = Signal(int)
@@ -84,12 +91,11 @@ class Canvas(QWidget):
             p.setPen(QColor("#657889"))
             p.drawText(self.rect(), Qt.AlignCenter, self.message)
         else:
-            scaled = self.image.scaled(
-                self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
-            )
+            scaled = scaled_preview(self.image, self.size(), self.devicePixelRatioF())
+            size = scaled.deviceIndependentSize()
             p.drawPixmap(
-                (self.width() - scaled.width()) // 2,
-                (self.height() - scaled.height()) // 2,
+                round((self.width() - size.width()) / 2),
+                round((self.height() - size.height()) / 2),
                 scaled,
             )
         p.end()
@@ -911,8 +917,10 @@ class Window(QMainWindow):
         ):
             bar = bar_image(self.index, self.loaded_limits[self.index], 1200)
             self.legend.setPixmap(
-                QPixmap.fromImage(ImageQt(bar)).scaledToWidth(
-                    450, Qt.SmoothTransformation
+                scaled_preview(
+                    QPixmap.fromImage(ImageQt(bar)),
+                    QSize(450, 100),
+                    self.legend.devicePixelRatioF(),
                 )
             )
         else:

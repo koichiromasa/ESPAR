@@ -5,6 +5,7 @@ QLabel#level { color: #14635e; font-size: 12px; }
 QComboBox:editable QLineEdit { border: none; padding: 0; }
 QLabel#summary { font-weight: 600; font-size: 14px; padding: 9px 6px; }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit { background: white; border: 1px solid #d1dbe1; padding: 5px; border-radius: 5px; selection-background-color: #16796e; }
+QSpinBox::up-button, QSpinBox::down-button { margin: 1px; width: 20px; }
 QLineEdit:focus, QComboBox:focus { border: 1px solid #19857a; }
 QPushButton { background: #fff; border: 1px solid #d1dbe1; border-radius: 6px; padding: 6px 10px; font-weight: 400; }
 QPushButton:hover { background: #e1f0ef; }
