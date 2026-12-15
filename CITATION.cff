@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "To cite ESPAR, use the software citation below. For the ESPAR method, see the paper by Koibuchi and colleagues listed in references."
+type: software
+title: ESPAR
+version: "1.0.0"
+authors:
+  - family-names: Omasa
+    given-names: Koichiro
+abstract: >-
+  ESPAR maps the electrostatic potentials of a central molecule and its
+  surroundings onto a common van der Waals surface. The pointwise product
+  and correlation plot reveal patterns of electrostatic complementarity
+  in molecular crystals.
+license: MIT
+keywords:
+  - electrostatic potential
+  - molecular crystals
+  - intermolecular interactions
+  - electrostatic complementarity
+references:
+  - type: article
+    title: >-
+      Comprehensive Computational Analysis of the Polymorph-Dependent
+      Chromism of N-Salicylideneaniline Using a Cluster Model of Molecular Crystals
+    authors:
+      - family-names: Koibuchi
+        given-names: Ryo
+      - family-names: Yoshikawa
+        given-names: Isao
+      - family-names: Shigemitsu
+        given-names: Yasuhiro
+      - family-names: Houjou
+        given-names: Hirohiko
+    journal: Crystal Growth & Design
+    year: 2024
+    volume: 24
+    issue: 1
+    start: 238
+    end: 251
+    doi: 10.1021/acs.cgd.3c00940
